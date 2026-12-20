@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- E45 control: a banner pushed in after load shifts the text below it. -->
+<html><head><meta charset="utf-8"><title>late banner</title></head>
+<body style="margin:0;font:16px system-ui">
+  <main><p>Some text that will be pushed down.</p><p>More text.</p><p>And more.</p></main>
+  <script>addEventListener("load", () => setTimeout(() => {
+    const b = document.createElement("div"); b.style.height = "120px"; b.textContent = "banner";
+    document.body.prepend(b);
+  }, 500));</script>
+</body></html>

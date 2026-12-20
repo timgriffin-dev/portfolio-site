@@ -1,0 +1,19 @@
+# gitleaks's default rules plus two kinds it can miss (spec 026, E256): every kind of secret the
+# publish scan plants must have two detectors. Used by the pre-commit hook and scripts/publish.mjs.
+# No allowlists: a test that needs a real-format secret builds it from parts.
+title = "portfolio-site"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "google-api-key"
+description = "Google API key"
+regex = '''\bAIza[0-9A-Za-z_-]{35}\b'''
+keywords = ["aiza"]
+
+[[rules]]
+id = "azure-storage-account-key"
+description = "Azure storage account key in a connection string"
+regex = '''AccountKey=[A-Za-z0-9+/]{80,88}={0,2}'''
+keywords = ["accountkey="]

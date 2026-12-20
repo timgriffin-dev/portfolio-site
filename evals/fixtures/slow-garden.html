@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- Control for E34: a garden whose live canvas shows at 1.5 s and is ready at 2 s. The check must catch it. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>slow garden</title></head>
+<body><div id="garden" data-state="loading"></div>
+<script>
+  const g = document.getElementById("garden");
+  setTimeout(() => { const c = document.createElement("canvas"); c.className = "shown"; g.prepend(c); }, 1500);
+  setTimeout(() => (g.dataset.state = "ready"), 2000);
+</script>
+</body></html>

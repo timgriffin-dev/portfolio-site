@@ -1,0 +1,64 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# astro
+/dist/
+/.astro/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# eval builds
+/.eval-dist-*/
+
+# the server function's install and build (spec 022)
+/api/node_modules/
+/api/dist/
+
+# Local-only files: agent notes, instructions and settings (copied into worktrees by .worktreeinclude)
+/NOTES.md
+/CLAUDE.local.md
+/.claude/worktrees/
+/.claude/settings.local.json
+/.claude/launch.json
+
+# Terraform state and secrets (spec 023)
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+*.tfplan
+# Local backend block for the bootstrap's migrated state (infra/README.md)
+*_override.tf

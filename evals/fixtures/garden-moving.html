@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Control for E13: a canvas that changes every frame. Two frames a second apart must differ. -->
+<html lang="en"><head><meta charset="utf-8"><title>moving garden</title></head>
+<body style="margin:0">
+<div id="garden" data-state="loading"><canvas width="400" height="300"></canvas></div>
+<script>
+  const c = document.querySelector("canvas"), x = c.getContext("2d");
+  (function frame(t) {
+    x.fillStyle = "#9fd3f0"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#4a7a3a"; x.fillRect(150 + Math.sin(t / 300) * 120, 100, 100, 100);
+    requestAnimationFrame(frame);
+  })(0);
+  document.getElementById("garden").dataset.state = "ready";
+</script>
+</body></html>

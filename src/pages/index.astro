@@ -1,0 +1,402 @@
+---
+import Base from "../layouts/Base.astro";
+import Garden from "../components/Garden.astro";
+import PlantIcon from "../components/PlantIcon.astro";
+import SocialLinks from "../components/SocialLinks.astro";
+import { garden } from "../lib/plants";
+
+// The table of contents (spec 015): plants only, most recently updated first; each plant's page
+// lists its notes.
+// garden() also fails the build on a note naming a missing plant (E76).
+const { plants, notes } = await garden();
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: "Tim Griffin",
+  url: "https://timgriffin.dev",
+  jobTitle: "Software Engineer",
+  description: "Software engineer. Sharing what I've built and learned.",
+};
+---
+
+<Base home>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(jsonLd)} />
+  <!-- Spec 003: the name sits in the garden's sky, as real text laid over the garden box (which
+       is hidden from screen readers; this isn't). Clicks pass through to the garden. -->
+  <div class="hero">
+    <Garden />
+    <section class="intro">
+      <h1>Tim Griffin</h1>
+      <p class="tagline"><span>Software engineer</span> · <span><!--
+        "have a wander" is the way into the garden game (spec 020), and while playing it reads "done
+        wandering", the way out. Plain text here; where the 3D garden runs, the script below makes it
+        a button that reads as the tagline, its letters bobbing one after another like a stroll.
+        --><span class="wander">have a wander</span></span></p>
+    </section>
+  </div>
+
+  <section class="notes" aria-labelledby="notes-heading">
+    <!-- Spec 009: GitHub and LinkedIn at the right end of the Notes line, not in the sky (the
+         sun or moon and the clouds live up there). -->
+    <div class="notes-head">
+      <div class="notes-title">
+        <h2 id="notes-heading">Notes</h2>
+        <!-- Spec 022: Growing and Notes as tabs, Growing first and open. Hidden until script shows
+             them, so without JavaScript the page is the Notes heading and list, as before. The
+             heading stays (it names the section) and the tabs are laid over it. -->
+        <div class="notes-tabs" role="tablist" aria-label="Growing and Notes" hidden>
+          <button type="button" role="tab" id="tab-growing" aria-controls="panel-growing" aria-selected="true">Growing</button>
+          <button type="button" role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected="false" tabindex="-1">Notes</button>
+        </div>
+        <p class="note-count">{plants.length} {plants.length === 1 ? "plant" : "plants"} · {notes.length} {notes.length === 1 ? "note" : "notes"}</p>
+      </div>
+      <SocialLinks />
+    </div>
+    <!-- Growing shows from the first paint by CSS alone (no blocking script, E6), so the notes
+         list doesn't show and then jump away. Without JavaScript this puts today's page back. -->
+    <noscript><style>.notes .notes-tabs { display: none !important; } .notes #notes-heading { opacity: 1 !important; } .notes #panel-notes { display: block !important; } .notes #panel-growing { display: none !important; }</style></noscript>
+    <div id="panel-notes" role="tabpanel" aria-labelledby="tab-notes">
+    <ul class="note-list">
+      {
+        plants.map((plant) => (
+          <li class="plant-entry">
+            <PlantIcon stage={plant.data.stage} />
+            <a class="plant-link" href={`/plants/${plant.id}/`}>{plant.data.title}</a>
+            <span class={`stage stage-${plant.data.stage}`}>{plant.data.stage}</span>
+            <p>{plant.data.description}</p>
+          </li>
+        ))
+      }
+    </ul>
+    <p class="all-notes"><a href="/notes/">All notes by date and tag →</a></p>
+    </div>
+    <!-- The Growing tab: this repo's check results, live (spec 022). Empty and hidden here; its
+         code (src/growing/growing-tab.ts) loads once the page is idle, or on a click, and fills it. -->
+    <div id="panel-growing" class="growing" role="tabpanel" aria-labelledby="tab-growing" hidden></div>
+  </section>
+</Base>
+
+<script>
+  // The garden game's way in and out (spec 020). Where the 3D garden runs (not the poster-only
+  // fallback), "have a wander" becomes a button: a tap sends garden:play (the garden picks it up,
+  // or the flag if it isn't built yet), and while playing it reads "done wandering" and sends
+  // garden:leave. The game answers with garden:playing and garden:stopped.
+  const PHRASES = { idle: "have a wander", playing: "done wandering" };
+  const slotText = (ch: string, i: number, phrase: string) => (ch !== " " ? ch : i < phrase.length ? "\u00a0" : "");
+  const NAMES = { idle: "have a wander: play a little garden game", playing: "done wandering: stop playing, back to the garden" };
+  const slot = document.querySelector<HTMLElement>(".tagline .wander");
+  let wander: HTMLButtonElement | null = null, playing = false;
+  if (slot && document.getElementById("garden")?.dataset.state !== "fallback") {
+    wander = document.createElement("button");
+    wander.type = "button";
+    wander.className = "wander";
+    wander.setAttribute("aria-label", NAMES.idle);
+    for (const a of slot.attributes) if (a.name.startsWith("data-astro-cid")) wander.setAttribute(a.name, a.value); // (its scoped styles)
+    // The stroll's numbers (TUNING's wander values in game/sim/tuning.ts).
+    wander.style.cssText = "--wander-amp: 4px; --wander-hover-amp: 6px; --wander-period: 2.8s; --wander-stagger: 0.12s";
+    // ?eval&still freezes everything for the evals and the poster script: the stroll too.
+    const q = new URLSearchParams(location.search);
+    if (q.has("eval") && q.has("still")) wander.dataset.still = "";
+    // Each letter is an outer span (the stroll) round an inner one (the morph between the two
+    // phrases): 14 slots, the longer phrase. A slot past the end of the phrase is empty, so it
+    // takes no room (a space inside the phrase is a no-break space).
+    [...PHRASES.idle.padEnd(14, " ")].forEach((ch, i) => {
+      const l = document.createElement("span"), c = document.createElement("span");
+      l.className = "l"; l.style.setProperty("--i", String(i)); l.setAttribute("aria-hidden", "true");
+      c.className = "c"; c.textContent = slotText(ch, i, PHRASES.idle);
+      l.append(c);
+      wander!.append(l);
+    });
+    slot.replaceWith(wander);
+    wander.addEventListener("click", () => {
+      if (playing) return void dispatchEvent(new CustomEvent("garden:leave"));
+      (window as any).__wantPlay = true;
+      dispatchEvent(new CustomEvent("garden:play"));
+    });
+  }
+  // The morph: letter by letter, left to right (40 ms apart), each changed letter dips out and the
+  // new one rises in while the stroll carries on underneath. Reduce motion: an instant swap.
+  function morph(text: string) {
+    if (!wander) return;
+    const slots = wander.querySelectorAll<HTMLElement>(".l .c");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    [...text.padEnd(slots.length, " ")].forEach((ch, i) => {
+      const c = slots[i], next = slotText(ch, i, text);
+      // A morph can start while the last one runs (leaving right after starting): stop that one,
+      // and judge by where each letter is heading, not what it shows now.
+      c.getAnimations?.().forEach((a) => a.cancel());
+      if ((c.dataset.to ?? c.textContent) === next && c.textContent === next) return;
+      c.dataset.to = next;
+      if (still || !c.animate) { c.textContent = next; return; }
+      const out = c.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-0.35em)" }], { duration: 140, delay: i * 40, easing: "ease-in", fill: "forwards" });
+      out.onfinish = () => {
+        if (c.dataset.to !== next) return; // a newer morph took over
+        c.textContent = next;
+        c.animate([{ opacity: 0, transform: "translateY(0.35em)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
+        out.cancel();
+      };
+    });
+  }
+  addEventListener("garden:playing", () => {
+    playing = true;
+    (window as any).__wantPlay = false;
+    morph(PHRASES.playing);
+    wander?.setAttribute("aria-label", NAMES.playing);
+  });
+  addEventListener("garden:stopped", () => {
+    playing = false;
+    morph(PHRASES.idle);
+    wander?.setAttribute("aria-label", NAMES.idle);
+    // Focus back on the way in (it usually never left it).
+    if (wander && (document.activeElement === document.body || document.activeElement?.closest("#garden"))) wander.focus({ preventScroll: true });
+  });
+  // The stroll's numbers, if they were tuned in ?tune on this browser.
+  try {
+    const t = JSON.parse(localStorage.getItem("garden-tune") || "{}");
+    const set = (k: string, v: unknown, unit: string) => typeof v === "number" && wander?.style.setProperty(k, v + unit);
+    set("--wander-amp", t.wanderAmp, "px"); set("--wander-hover-amp", t.wanderHoverAmp, "px");
+    set("--wander-period", t.wanderPeriod, "s"); set("--wander-stagger", t.wanderStagger, "s");
+  } catch { /* private mode: the defaults */ }
+
+  // A reload starts at the top (issue #32): on an iPhone, pull-to-refresh came back with the
+  // whole page scrolled about 70 pt up, the name under the clock. Only for a reload: Back and
+  // Forward keep the browser's own restoring, so the notes list is where you left it.
+  if ((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload") {
+    history.scrollRestoration = "manual";
+    scrollTo(0, 0);
+    addEventListener("pagehide", () => (history.scrollRestoration = "auto"));
+    // The page can grow after the first paint (Notes opening where the garden can't run, spec
+    // 022), and the browser then finishes the restore it had pending: back to the top at load,
+    // unless the visitor has already moved.
+    let moved = false;
+    for (const t of ["wheel", "touchmove", "keydown", "pointerdown"]) addEventListener(t, () => (moved = true), { once: true, passive: true });
+    addEventListener("load", () => !moved && scrollY && scrollTo(0, 0), { once: true });
+  }
+</script>
+
+<script>
+  // Notes | Growing (spec 022): the stub that wires the two tabs. The Growing tab's own code is
+  // fetched by import() the first time it is opened.
+  import "../growing/tabs.ts";
+</script>
+
+<style>
+  .hero { position: relative; }
+  /* The sky runs up behind an iPhone's clock and status bar; the name sits lower on phones so
+     it stays clear of them, a little higher since (#20, 2026-12-05: 54 px, was 70), plus the notch's own inset where the browser
+     reports one. E22 checks the name starts at least 48 px down. */
+  @media (max-width: 639px) {
+    .intro { top: calc(3.4rem + env(safe-area-inset-top, 0px)) !important; }
+  }
+  .intro {
+    position: absolute;
+    top: clamp(1.6rem, 4vw, 2.6rem);
+    /* The garden box is wider than the text column; line up with the box's own left edge. */
+    left: calc(50% - min(50vw, 550px) + clamp(1.25rem, 4vw, 2.75rem));
+    max-width: min(22rem, 62%);
+    pointer-events: none;
+    color: #13243a;
+    text-shadow: 0 1px 14px rgb(255 255 255 / 0.75);
+    transition: color 1.6s ease-in-out, text-shadow 1.6s ease-in-out;
+  }
+  /* Quiet spaced capitals (picked from three mock-ups). */
+  .intro h1 {
+    margin: 0 0 0.6rem;
+    font-family: "Jost", system-ui, sans-serif;
+    font-weight: 300;
+    text-transform: uppercase;
+    letter-spacing: 0.32em;
+    font-size: clamp(1.1rem, 2.3vw, 1.45rem);
+    line-height: 1.2;
+  }
+  .intro .tagline {
+    margin: 0;
+    color: inherit;
+    font-family: "Jost", system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.05em;
+    font-size: clamp(0.82rem, 1.7vw, 0.95rem);
+    line-height: 1.45;
+  }
+  /* "have a wander" strolls (spec 020): each letter bobs, one after another (a slow wave along
+     the words), more on hover or focus. Easy to notice, calm enough not to pull the eye from the name. Its numbers are set
+     with the button (the script above). As plain text (no 3D) it stays still. */
+  .wander {
+    --amp: var(--wander-amp);
+    font: inherit; color: inherit; letter-spacing: inherit; text-shadow: inherit;
+    background: none; border: 0; padding: 0; margin: 0;
+    white-space: nowrap;
+  }
+  button.wander { cursor: pointer; pointer-events: auto; border-radius: 4px; }
+  .wander:hover, .wander:focus-visible { --amp: var(--wander-hover-amp); }
+  .wander:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .wander :global(.l), .wander :global(.c) { display: inline-block; }
+  button.wander :global(.l) {
+    animation: stroll var(--wander-period) ease-in-out infinite;
+    animation-delay: calc(var(--i) * var(--wander-stagger) - var(--wander-period));
+  }
+  button.wander[data-still] :global(.l) { animation: none; }
+  @keyframes stroll {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(calc(-1 * var(--amp))); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button.wander :global(.l) { animation: none; }
+    button.wander { text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+  }
+  /* On a narrow screen, break at the dot, never inside a half. */
+  .intro .tagline span { white-space: nowrap; }
+  /* Night: light text, following the garden's sky (including the sun/moon easter egg). */
+  @media (prefers-color-scheme: dark) {
+    .intro { color: #f2f4ff; text-shadow: 0 1px 14px rgb(4 8 26 / 0.85); }
+  }
+  :global(:root[data-theme="dark"]) .intro { color: #f2f4ff; text-shadow: 0 1px 14px rgb(4 8 26 / 0.85); }
+  :global(:root[data-theme="light"]) .intro { color: #13243a; text-shadow: 0 1px 14px rgb(255 255 255 / 0.75); }
+  @media (prefers-reduced-motion: reduce) {
+    .intro { transition: none; }
+  }
+
+  /* Below the garden (spec 004): quiet, in the name's typeface, with plants for stages. */
+  .notes-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 3.5rem 0 1.4rem; }
+  .notes-head :global(.social) { margin-right: -0.25rem; }
+  #notes-heading {
+    margin: 0 0 0.2rem;
+    font-family: "Jost", system-ui, sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.3em;
+    font-size: 0.95rem;
+  }
+  .note-count {
+    margin: 0;
+    color: var(--muted);
+    font-family: "Jost", system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    font-size: 0.85rem;
+  }
+
+  /* Notes | Growing (spec 022). The tabs sit exactly over the Notes heading, in its type, so
+     showing them moves nothing; the heading stays for screen readers and for no-JavaScript. */
+  .notes-title { position: relative; }
+  .notes-tabs {
+    position: absolute; top: 0; left: 0;
+    display: flex; gap: 1.5rem; white-space: nowrap;
+    font-family: "Jost", system-ui, sans-serif; font-weight: 400; text-transform: uppercase;
+    letter-spacing: 0.3em; font-size: 0.95rem;
+  }
+  .notes-tabs[hidden] { display: none; }
+  /* Until the stub takes over (it adds .tabs-on), CSS shows the tabs with Growing open. The
+     HTML itself keeps the notes list visible, for anything that reads it without CSS. */
+  .notes:not(.tabs-on) .notes-tabs[hidden] { display: flex; }
+  .notes:not(.tabs-on) #notes-heading { opacity: 0; }
+  .notes:not(.tabs-on) #panel-notes { display: none; }
+  .notes:not(.tabs-on) #panel-growing[hidden] { display: block; }
+  .tabbed #notes-heading { opacity: 0; pointer-events: none; user-select: none; }
+  .notes-tabs button {
+    font: inherit; letter-spacing: inherit; text-transform: inherit; line-height: inherit;
+    color: var(--muted); background: none; border: 0; margin: 0; padding: 0; cursor: pointer;
+    border-radius: 3px; transition: color 0.2s ease;
+    text-decoration: underline transparent 1.5px; text-underline-offset: 0.5em;
+  }
+  .notes-tabs button:hover { color: var(--fg); }
+  .notes-tabs button[aria-selected="true"] { color: var(--fg); text-decoration-color: var(--link); }
+  .notes-tabs button:focus-visible { outline: 2px solid var(--link); outline-offset: 4px; }
+  /* Phones: two tabs and three icons share the line, so the letters sit a little closer (the
+     heading too, so nothing changes when the tabs take over). */
+  @media (max-width: 479px) {
+    #notes-heading, .notes-tabs { letter-spacing: 0.22em; }
+    .notes-tabs { gap: 1.1rem; }
+  }
+  @media (max-width: 359px) {
+    #notes-heading, .notes-tabs { letter-spacing: 0.1em; font-size: 0.86rem; }
+    .notes-tabs { gap: 0.7rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .notes-tabs button { transition: none; }
+  }
+</style>
+
+<style is:global>
+  /* The Growing tab (spec 022): a gardener's log of the site's checks. Its rows are made by
+     script (src/growing/growing-tab.ts), so these rules are global; they load with the homepage
+     only. ✓ is the garden's leaf green, ✗ a warm red (4.5:1 by day and night), and the dot is
+     sun-yellow by day and a firefly by night. */
+  :root { --grow-bad: #b3401e; --grow-dot: #dd9a12; }
+  @media (prefers-color-scheme: dark) {
+    :root { --grow-bad: #f0997b; --grow-dot: #d9f27e; }
+  }
+  :root[data-theme="light"] { --grow-bad: #b3401e; --grow-dot: #dd9a12; }
+  :root[data-theme="dark"] { --grow-bad: #f0997b; --grow-dot: #d9f27e; }
+
+  .growing { font-family: "Jost", system-ui, sans-serif; letter-spacing: 0.01em; }
+  .growing [hidden], .growing-dot[hidden] { display: none; }
+  .growing a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
+  .growing a:hover { text-decoration-color: currentColor; }
+
+  .growing-dot {
+    display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%;
+    background: var(--grow-dot); vertical-align: 0.12em;
+    animation: growing-pulse 1.8s ease-out infinite;
+  }
+  [role="tab"] .growing-dot { margin-left: 0.35em; }
+  .growing-status .growing-dot { margin-right: 0.6em; }
+  @keyframes growing-pulse {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--grow-dot) 60%, transparent); }
+    100% { box-shadow: 0 0 0 0.5em transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .growing-dot { animation: none; }
+  }
+
+  .growing-intro { margin: 0 0 1rem; color: var(--muted); font-size: 0.95rem; max-width: 36rem; }
+  .growing-status { margin: 0 0 0.9rem; font-size: 1.05rem; }
+  .growing-note, .growing-how { margin: 0.9rem 0 0; color: var(--muted); font-size: 0.9rem; }
+  .growing-sha, .growing-id { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .growing-rows, .growing-past { list-style: none; margin: 0; padding: 0; }
+  .growing-rows > li, .growing-past > li {
+    display: grid; grid-template-columns: 3.1rem 1.3rem 1fr auto; column-gap: 0.2rem; align-items: baseline;
+    padding: 0.5rem 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  }
+  .growing-rows > li:first-child, .growing-past > li:first-child { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+  .growing-past > li { grid-template-columns: 1.3rem 1fr; font-size: 0.9rem; color: var(--muted); }
+  .growing [data-mark] { color: var(--link); }
+  .growing [data-result="fail"] [data-mark] { color: var(--grow-bad); }
+  .growing [data-result="skip"] [data-mark], .growing [data-result="stopped"] [data-mark], .growing [data-result="running"] [data-mark] { color: var(--muted); }
+  .growing-measure, .growing-where { color: var(--muted); font-size: 0.9rem; }
+  .growing-where { white-space: nowrap; padding-left: 0.8rem; }
+  .growing-sub {
+    margin: 2rem 0 0.6rem; font-weight: 400; text-transform: uppercase; letter-spacing: 0.2em;
+    font-size: 0.7rem; color: var(--muted);
+  }
+  @media (max-width: 639px) {
+    .growing-status { font-size: 1rem; }
+    .growing-rows > li { grid-template-columns: 2.9rem 1.3rem 1fr; }
+    .growing-where { grid-column: 3; padding-left: 0; }
+    .growing-where .growing-sep { display: none; }
+  }
+</style>
+
+<script>
+  // Email icon (spec 018): the mailto still opens the mail app; the address is also copied, for
+  // machines with none (desktop Linux). Never cancels the click. No clipboard: nothing happens.
+  // No literal "mailto" + colon in this code: E123 allows that text only in the link itself.
+  const mail = document.querySelector<HTMLAnchorElement>('.social a[href^="mailto"]');
+  const note = document.querySelector<HTMLElement>(".social-note");
+  let hide = 0;
+  mail?.addEventListener("click", () => {
+    const address = new URL(mail.href).pathname;
+    try {
+      navigator.clipboard?.writeText(address).then(() => {
+        if (!note) return;
+        note.textContent = "Email copied";
+        note.classList.add("shown");
+        clearTimeout(hide);
+        hide = window.setTimeout(() => {
+          note.classList.remove("shown");
+          hide = window.setTimeout(() => (note.textContent = ""), 400);
+        }, 2000);
+      }, () => {});
+    } catch {}
+  });
+</script>

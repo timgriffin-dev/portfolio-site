@@ -1,0 +1,29 @@
+E53 control (spec 011): Spec 007 cut 2 undone: the 3D code starts downloading only once the page is idle.
+Made against f89d8af (spec 014). If it stops applying, remake it against the current code; don't drop it.
+
+--- a/src/components/Garden.astro
++++ b/src/components/Garden.astro
+@@ -249,8 +249,7 @@ const plants = [...comingSoon, ...grown];
+ 
+   // The 3D code starts downloading at once (spec 007: on an iPhone that hid behind the idle
+   // wait); only building the scene waits until the page is idle AND the garden is on screen.
+-  const code = ctx ? import("../garden/scene") : null;
+-  code?.then(() => performance.mark("garden: download"), () => {});
++  let code: Promise<typeof import("../garden/scene")> | null = null;
+   // An iPhone short of memory can take the WebGL context away while the scene builds. Asking to
+   // have it back (preventDefault) lets the browser restore it; the scene is then built again, once.
+   let lostWhileLoading = false;
+@@ -266,10 +265,11 @@ const plants = [...comingSoon, ...grown];
+     });
+   let started = false;
+   function start() {
+-    if (started || !ctx || !code) return;
++    if (started || !ctx) return;
+     started = true;
++    code = import("../garden/scene");
+     const fail = (reason: string) => ((info.reason = reason), (el.dataset.state = "fallback"));
+-    code
++    code!
+       .then(async (m) => {
+         performance.mark("garden: code");
+         try {

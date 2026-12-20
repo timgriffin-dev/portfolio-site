@@ -1,0 +1,126 @@
+:root {
+  --bg: #fafaf9;
+  --fg: #1c1917;
+  --muted: #57534e;
+  --link: #2c6630; /* leaf green, from the garden (spec 004) */
+  --border: #e7e5e4;
+  --code-bg: #f5f5f4;
+  --leaf: #3f6212;
+  --leaf-bg: #ecfccb;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1917;
+    --fg: #f5f5f4;
+    --muted: #a8a29e;
+    --link: #b6e39b;
+    --border: #44403c;
+    --code-bg: #292524;
+    --leaf: #d9f99d;
+    --leaf-bg: #365314;
+  }
+  .astro-code,
+  .astro-code span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
+}
+
+/* The homepage's sun/moon easter egg switches the page for this visit only (spec 004), by setting
+   data-theme on <html>; these win over the visitor's setting. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafaf9;
+  --fg: #1c1917;
+  --muted: #57534e;
+  --link: #2c6630; /* leaf green, from the garden (spec 004) */
+  --border: #e7e5e4;
+  --code-bg: #f5f5f4;
+  --leaf: #3f6212;
+  --leaf-bg: #ecfccb;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1917;
+  --fg: #f5f5f4;
+  --muted: #a8a29e;
+  --link: #b6e39b;
+  --border: #44403c;
+  --code-bg: #292524;
+  --leaf: #d9f99d;
+  --leaf-bg: #365314;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); overflow-x: clip; transition: background-color 1.6s ease-in-out, color 1.6s ease-in-out; }
+a, .note-list .stage, .note-list p, .site-footer { transition: color 1.6s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+  body, a, .note-list .stage, .note-list p, .site-footer { transition: none; }
+}
+main, .site-header, .site-footer { max-width: 42rem; margin: 0 auto; padding: 0 1.25rem; }
+/* Note pages (spec 009): the island home at the left, GitHub and LinkedIn at the right, one row.
+   Fixed sizes, so nothing moves while fonts load. */
+.site-header { padding-top: 1.25rem; display: flex; align-items: center; justify-content: space-between; min-height: 3.5rem; }
+.site-header .social { margin-right: -0.25rem; }
+.site-footer {
+  margin-top: 4rem; padding-bottom: 2rem; color: var(--muted); text-align: center;
+  font-family: "Jost", system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.25em; font-size: 0.72rem;
+}
+
+a { color: var(--link); }
+h1 { font-size: 2rem; line-height: 1.2; margin: 2rem 0 0.5rem; }
+h2 { font-size: 1.35rem; margin-top: 2.5rem; }
+.intro p, .meta { color: var(--muted); }
+
+.note-list { list-style: none; padding: 0; margin: 0; }
+.note-list > li { padding: 1.4rem 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.note-list > li:first-child { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.note-list a.plant-link {
+  font-family: "Jost", system-ui, sans-serif; font-weight: 400; font-size: 1.25rem; letter-spacing: 0.01em;
+  text-decoration: none;
+}
+.note-list a.plant-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.note-list > li > p { margin: 0.4rem 0 0; color: var(--muted); }
+.note-list .stage {
+  display: block; margin: 0.35rem 0 0 1.6rem; padding: 0; background: none; color: var(--muted);
+  font-family: "Jost", system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.2em; font-size: 0.7rem;
+}
+
+.stage {
+  display: inline-block;
+  margin: 0 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: var(--leaf);
+  background: var(--leaf-bg);
+}
+.meta .stage { margin-left: 0; }
+
+code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.1rem 0.35rem; border-radius: 0.3rem; }
+pre { padding: 1rem; border-radius: 0.5rem; overflow-x: auto; }
+
+/* Tables of contents (spec 015): a plant's notes, and /notes/. */
+.plant-notes { list-style: none; padding: 0; margin: 0; }
+.plant-notes > li { padding: 1rem 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.plant-notes > li > a { font-family: "Jost", system-ui, sans-serif; font-size: 1.15rem; text-decoration: none; }
+.plant-notes > li > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.plant-notes p { margin: 0.25rem 0 0; color: var(--muted); }
+.entry-meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.88rem; }
+.note-stage {
+  font-family: "Jost", system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.2em; font-size: 0.7rem;
+  align-self: center;
+}
+.note-plant { margin: 0.4rem 0 0; color: var(--muted); }
+.tags { margin-left: 0.4rem; }
+.tag { margin-right: 0.5rem; font-size: 0.9rem; text-decoration: none; }
+.tag:hover { text-decoration: underline; }
+/* A visible focus ring on every link (spec 015, E79). */
+a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 2px; }
+.all-notes { margin: 1.4rem 0 0; font-family: "Jost", system-ui, sans-serif; }
+.all-notes a { text-decoration: none; }
+.all-notes a:hover { text-decoration: underline; text-underline-offset: 3px; }

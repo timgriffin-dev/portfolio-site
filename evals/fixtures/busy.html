@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- Control for E16: blocks the main thread for 200 ms after load. The check must catch it. -->
+<html lang="en"><head><meta charset="utf-8"><title>busy</title></head>
+<body><div id="garden" data-state="loading"></div>
+<script>
+  setTimeout(() => {
+    const end = performance.now() + 200;
+    while (performance.now() < end) {}
+    document.getElementById("garden").dataset.state = "ready";
+  }, 100);
+</script>
+</body></html>

@@ -1,0 +1,307 @@
+---
+// The 3D garden island (spec 002). The HTML here is a box of fixed shape (wide, or tall on
+// phones) holding a poster: a still picture of the island made by `npm run garden:poster`.
+// Everyone sees the poster at once; where there's a GPU, the live scene (Three.js, loaded with
+// a dynamic import() once the browser is idle and the box is on screen) fades in over it from
+// the same angle. Without a GPU the poster stays. The box is hidden from screen readers: the
+// plants list below says the same thing in words.
+//
+// Test contract (see evals/lib/browser.mjs): #garden[data-state] = loading | ready | fallback,
+// #garden-label for the hover label, window.__garden with ?eval in the URL. ?eval also lets
+// software rendering through, because the evals' browser has no GPU.
+import PlantIcon from "./PlantIcon.astro";
+import { garden, type Plant } from "../lib/plants";
+
+// The plants the garden grows (spec 015: one per project or topic, not per note), in the order
+// they joined the garden: by their first note (a plant with none yet by its own date), so a new
+// plant never moves an older one. (Not by the plant's own date: This site was started in 2025
+// but joined the garden after Battleship Lite.) Each opens its page, which lists its notes.
+const joined = (p: Plant) => (p.notes[0]?.data.date ?? p.data.date).getTime();
+const grown = [...(await garden()).plants]
+  .sort((a, b) => joined(a) - joined(b) || a.id.localeCompare(b.id))
+  .map((p) => ({ slug: p.id, title: p.data.title, description: p.data.description, stage: p.data.stage, notes: p.notes.length, covered: false }));
+// Projects not started yet: a covered seedling with a "coming soon" label and no link (the
+// repo is private). Listed first, so their spot never moves.
+const comingSoon = [{ slug: "some-lights-on", title: "Some Lights On", description: "", stage: "seed", notes: 0, covered: true }];
+const stages = ["seed", "sprout", "budding", "evergreen"] as const;
+const plants = [...comingSoon, ...grown];
+---
+
+<div id="garden" class="garden" data-state="loading" aria-hidden="true" data-notes={JSON.stringify(plants)}>
+  <picture class="garden-poster">
+    <source media="(max-width: 639px) and (prefers-color-scheme: dark)" srcset="/garden/poster-narrow-dark.webp" />
+    <source media="(max-width: 639px)" srcset="/garden/poster-narrow-light.webp" />
+    <source media="(prefers-color-scheme: dark)" srcset="/garden/poster-wide-dark.webp" />
+    <img src="/garden/poster-wide-light.webp" alt="" decoding="async" fetchpriority="high" />
+  </picture>
+  <div id="garden-label" class="garden-label" hidden></div>
+</div>
+<!-- Phones (spec 006, #19): a tapped plant opens this card instead of the hover label, the touch
+     version of hover-then-click: a slim sheet along the bottom of the garden (picked from two
+     mock-ups). Outside the garden box, so the box's soft-edge mask doesn't fade
+     it. Filled and placed by the scene. -->
+<div id="garden-card" class="garden-card" hidden>
+  <span class="card-icon"></span>
+  <div class="card-text">
+    <strong class="card-title"></strong>
+    <span class="card-stage"></span>
+    <p class="card-desc"></p>
+  </div>
+  <a class="card-read" href="/">Read →</a>
+</div>
+<template id="garden-icons">{stages.map((s) => <PlantIcon stage={s} />)}</template>
+
+<style>
+  .garden {
+    position: relative;
+    /* Wider than the text column, so the island has room to breathe. */
+    width: min(100vw, 1100px);
+    /* Flush with the top of the page: the sky runs up to the top edge (spec 004). */
+    margin: 0 0 0 calc(50% - min(50vw, 550px));
+    /* A fixed shape (not a height from the window), so the poster lines up with the live
+       scene's first frame at any size. Phones (under 640px, like the scene's phone mode)
+       get a tall box. */
+    aspect-ratio: 2 / 1;
+    background: linear-gradient(180deg, #4fc0ff 0%, #9be0ff 55%, #eafcff 100%);
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  @media (max-width: 639px) {
+    .garden { aspect-ratio: 4 / 5; }
+  }
+  @media (min-width: 1100px) {
+    .garden { border-radius: 0; }
+  }
+  /* The night sky is its own layer over the day sky, so switching fades instead of snapping
+     (gradients themselves can't be faded). It sits under the poster and the canvas. */
+  .garden::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #0a1446 0%, #1d2f80 60%, #3a50ac 100%);
+    opacity: 0;
+    transition: opacity 1.6s ease-in-out;
+  }
+  @media (prefers-color-scheme: dark) {
+    .garden::before { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .garden::before { transition: none; }
+  }
+  .garden-poster img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* Once the live scene is up, the poster goes: it would show through the canvas's
+     transparent sky as the island turns. */
+  .garden[data-state="ready"] .garden-poster { visibility: hidden; }
+  /* Soft edges (spec 004): the garden fades into the page at the bottom, and at the sides too
+     where the page shows beside it, so there's no hard edge by day or night. */
+  .garden {
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent);
+    mask-image: linear-gradient(to bottom, #000 78%, transparent);
+  }
+  @media (max-width: 639px) {
+    .garden {
+      -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent);
+      mask-image: linear-gradient(to bottom, #000 86%, transparent);
+    }
+  }
+  @media (min-width: 1100px) {
+    .garden {
+      -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent), linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(to bottom, #000 76%, transparent), linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+      mask-composite: intersect;
+    }
+  }
+  /* The sun/moon easter egg sets data-theme on the page to override the visitor's setting, for
+     this page only (spec 004): the whole page switches, not just the garden. */
+  :global(:root[data-theme="light"]) .garden::before { opacity: 0; }
+  :global(:root[data-theme="dark"]) .garden::before { opacity: 1; }
+  .garden :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0;
+    transition: opacity 0.3s ease-out; /* short: the poster matches the first frame (E17); spec 007 */
+    cursor: grab;
+    touch-action: pan-y;
+  }
+  .garden :global(canvas.shown) { opacity: 1; }
+  .garden :global(canvas.dragging) { cursor: grabbing; }
+  @media (prefers-reduced-motion: reduce) {
+    .garden :global(canvas) { transition: none; }
+  }
+  .garden-label {
+    position: absolute;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 14px));
+    padding: 0.3rem 0.7rem;
+    border-radius: 0.6rem;
+    font-size: 0.9rem;
+    line-height: 1.3;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    color: var(--fg);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+  }
+  .garden-label :global(.stage) {
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    text-transform: capitalize;
+    background: color-mix(in srgb, #7fb069 25%, transparent);
+  }
+  .garden-card {
+    position: absolute;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 2rem 1fr auto;
+    gap: 0.2rem 0.7rem;
+    box-sizing: border-box;
+    padding: 0.7rem 0.8rem;
+    border-radius: 0.9rem;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    color: var(--fg);
+    box-shadow: 0 6px 22px rgb(0 0 0 / 0.18);
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+  .garden-card[hidden] { display: none; }
+  .garden-card .card-icon { align-self: start; padding-top: 0.1rem; }
+  .garden-card .card-icon :global(.plant) { width: 1.9rem; height: 1.9rem; margin: 0; vertical-align: 0; }
+  .garden-card .card-text { min-width: 0; }
+  .garden-card .card-title { font-family: "Jost", system-ui, sans-serif; font-weight: 500; overflow-wrap: anywhere; }
+  .garden-card .card-stage {
+    display: block;
+    margin-top: 0.15rem;
+    color: var(--muted);
+    font-family: "Jost", system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 0.68rem;
+  }
+  .garden-card .card-desc { margin: 0.3rem 0 0; color: var(--muted); font-size: 0.85rem; }
+  .garden-card .card-desc:empty { display: none; }
+  .garden-card .card-read {
+    align-self: end;
+    padding: 0.55rem 0.9rem;
+    border-radius: 999px;
+    background: var(--leaf);
+    color: var(--bg);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .garden-card .card-read[hidden] { display: none; }
+</style>
+
+<script>
+  const el = document.getElementById("garden")!;
+
+  // Make the WebGL context here, so "no WebGL" is known before any Three.js is downloaded.
+  // The same canvas and context are then handed to the scene.
+  // Software rendering (no working GPU) counts as no WebGL: drawing 3D on the CPU would
+  // make the page janky, so those visitors keep the poster. The evals' browser has no GPU,
+  // so ?eval lets them through.
+  const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+  const params = new URLSearchParams(location.search);
+  // What ?timing shows besides the times (spec 007): the GPU, and why the garden fell back.
+  const info: { gpu: string; parallel?: boolean; reason?: string } = { gpu: "" };
+  function context(): [HTMLCanvasElement, WebGL2RenderingContext] | null {
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, powerPreference: "high-performance" });
+      if (!gl) return (info.reason = "no WebGL 2"), null;
+      const ext = gl.getExtension("WEBGL_debug_renderer_info");
+      info.gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+      info.parallel = !!gl.getExtension("KHR_parallel_shader_compile");
+      if (SOFTWARE.test(info.gpu) && !params.has("eval")) return (info.reason = "software GPU"), null;
+      return [canvas, gl];
+    } catch {
+      return (info.reason = "WebGL error"), null;
+    }
+  }
+
+  // Without a GPU the poster simply stays.
+  const ctx = context();
+  if (!ctx) el.dataset.state = "fallback";
+
+  // ?timing: once the garden is ready or has given up, show how long each load phase took. Still
+  // loading 10 s after the page started, it shows anyway, saying which step it's stuck on, and
+  // turns into the normal panel if the garden goes live later (spec 014).
+  if (params.has("timing")) {
+    const done = () => el.dataset.state !== "loading";
+    const show = () => import("../garden/timing").then((m) => m.show(el, info));
+    if (done()) show();
+    else {
+      const stuck = setTimeout(() => !done() && show(), Math.max(0, 10000 - performance.now()));
+      new MutationObserver((_, obs) => done() && (obs.disconnect(), clearTimeout(stuck), show())).observe(el, { attributes: true, attributeFilter: ["data-state"] });
+    }
+  }
+
+  // The 3D code starts downloading at once (spec 007: on an iPhone that hid behind the idle
+  // wait); only building the scene waits until the page is idle AND the garden is on screen.
+  const code = ctx ? import("../garden/scene") : null;
+  code?.then(() => performance.mark("garden: download"), () => {});
+  // An iPhone short of memory can take the WebGL context away while the scene builds. Asking to
+  // have it back (preventDefault) lets the browser restore it; the scene is then built again, once.
+  let lostWhileLoading = false;
+  ctx?.[0].addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    if (el.dataset.state === "loading") lostWhileLoading = true;
+  });
+  const restored = ([canvas, gl]: [HTMLCanvasElement, WebGL2RenderingContext]) =>
+    new Promise<boolean>((resolve) => {
+      if (!gl.isContextLost()) return resolve(true);
+      const t = setTimeout(() => resolve(!gl.isContextLost()), 5000);
+      canvas.addEventListener("webglcontextrestored", () => (clearTimeout(t), resolve(true)), { once: true });
+    });
+  let started = false;
+  function start() {
+    if (started || !ctx || !code) return;
+    started = true;
+    const fail = (reason: string) => ((info.reason = reason), (el.dataset.state = "fallback"));
+    code
+      .then(async (m) => {
+        performance.mark("garden: code");
+        try {
+          await m.mount(el, ...ctx);
+        } catch (e) {
+          // (The lost event comes a moment after the loss, so ask the context too.)
+          if (ctx[1].isContextLost()) lostWhileLoading = true;
+          if (!lostWhileLoading) throw e;
+          performance.mark("garden: context lost");
+          if (!(await restored(ctx))) return fail("WebGL context lost");
+          await m.mount(el, ...ctx);
+        }
+      })
+      .catch(() => el.dataset.state === "loading" && fail(lostWhileLoading ? "WebGL context lost" : "the 3D code failed"));
+  }
+
+  // Wait until the page is idle AND the garden is on screen. Safari has no requestIdleCallback;
+  // there, wait for the first paint (the poster) and a moment after, not a fixed 200 ms (spec 007:
+  // that was a fifth of a second on an iPhone).
+  const idle = (cb: () => void) =>
+    "requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 2000 }) : requestAnimationFrame(() => setTimeout(cb, 0));
+  idle(() => {
+    performance.mark("garden: idle");
+    const go = () => (performance.mark("garden: on screen"), start());
+    // Usually it already is (it's at the top of the page): no need to wait a frame to be told.
+    const r = el.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < innerHeight && r.width > 0) return go();
+    new IntersectionObserver((entries, obs) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        obs.disconnect();
+        go();
+      }
+    }).observe(el);
+  });
+</script>

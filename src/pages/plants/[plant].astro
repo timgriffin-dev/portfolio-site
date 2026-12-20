@@ -1,0 +1,64 @@
+---
+// A plant's page (spec 015): a project or topic, and the table of contents of its notes,
+// oldest first, so a project reads like a story. Plain HTML, no JavaScript.
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import PlantIcon from "../../components/PlantIcon.astro";
+import RepoPills from "../../components/RepoPills.astro";
+import { fmtDate as fmt, garden } from "../../lib/plants";
+
+export async function getStaticPaths() {
+  const { plants } = await garden();
+  return plants.map((plant) => ({ params: { plant: plant.id }, props: { plant } }));
+}
+
+const { plant } = Astro.props;
+const { Content } = await render(plant);
+const n = plant.notes.length;
+---
+
+<Base title={plant.data.title} description={plant.data.description}>
+  <article class="plant-page">
+    <header>
+      <h1><PlantIcon stage={plant.data.stage} />{plant.data.title}</h1>
+      <p class="meta">
+        <span class={`stage stage-${plant.data.stage}`}>{plant.data.stage}</span>
+        Planted <time datetime={plant.data.date.toISOString()}>{fmt(plant.data.date)}</time>{" · "}{n} {n === 1 ? "note" : "notes"}
+      </p>
+      <p class="description">{plant.data.description}</p>
+      <RepoPills repos={plant.data.repos ?? []} />
+    </header>
+    <Content />
+    <nav aria-labelledby="contents-heading">
+      <h2 id="contents-heading">Contents</h2>
+      <ol class="plant-notes">
+        {
+          plant.notes.map((note) => (
+            <li>
+              <a href={`/notes/${note.id}/`}>{note.data.title}</a>
+              <p class="entry-meta">
+                <time datetime={note.data.date.toISOString()}>{fmt(note.data.date)}</time>
+                <span class="note-stage">{note.data.stage}</span>
+              </p>
+              <p>{note.data.description}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </nav>
+    <p class="all-notes"><a href="/notes/">All notes by date and tag →</a></p>
+  </article>
+</Base>
+
+<style>
+  h1 :global(.plant) { width: 1.6rem; height: 1.6rem; vertical-align: -0.2rem; margin-right: 0.6rem; }
+  .description { font-size: 1.1rem; margin: 0.8rem 0 0; }
+  #contents-heading {
+    margin: 2.5rem 0 0.8rem;
+    font-family: "Jost", system-ui, sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.3em;
+    font-size: 0.95rem;
+  }
+</style>

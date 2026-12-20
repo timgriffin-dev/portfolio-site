@@ -1,0 +1,41 @@
+# Live evals for specs/023-azure-hosting.md (E230-E235). They need the real Azure resources, so they
+# pass only after Tim's gates (subscription and az login, the applies, the repo variables, and DNS
+# for E233). Run from the git checkout with the main branch checked out:
+#   the eval runner, with --file evals/live.toml
+# None needs an Azure sign-in: they read GitHub (gh) and fetch the public URLs.
+
+[[eval]]
+id = "E230"
+checks = "main's last push ran the deploy workflow successfully, and the SWA default hostname serves every file of the local build byte for byte"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/azure.mjs live-main"
+timeout = 900
+
+[[eval]]
+id = "E231"
+checks = "An open PR's preview URL (its GitHub deployment) serves the site and its assets, and a closed PR's preview no longer serves"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs live-preview"
+timeout = 300
+
+[[eval]]
+id = "E232"
+checks = "On the SWA hostname: a missing page is a 404 with dist/404.html, the homepage is compressed, /_astro/ files are immutable, and http redirects to https"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/azure.mjs live-headers"
+timeout = 600
+
+[[eval]]
+id = "E233"
+checks = "After cutover: www CNAMEs to the SWA hostname, the apex resolves to Azure's addresses (DNS only), both have trusted certificates with >= 14 days left, www serves or redirects to the apex, and the apex serves what Azure serves"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs live-domain"
+timeout = 300
+
+[[eval]]
+id = "E234"
+checks = "Rollback stays ready: the runbook lists Vercel's records and Vercel's own commit status (context Vercel, from vercel[bot]) on main's head is success"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs live-rollback"
+timeout = 300
+
+[[eval]]
+id = "E235"
+checks = "Lighthouse (mobile) on the live custom domain: performance, accessibility, best practices and SEO each >= 95 on the homepage and a note page"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs live-lighthouse"
+timeout = 900

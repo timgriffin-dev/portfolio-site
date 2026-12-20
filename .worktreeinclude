@@ -1,0 +1,4 @@
+# Git-ignored files Claude Code copies from the main checkout into each new worktree.
+/CLAUDE.local.md
+/NOTES.md
+/.claude/settings.local.json

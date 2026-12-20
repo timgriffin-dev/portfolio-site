@@ -1,0 +1,14 @@
+E53 control (spec 011): Spec 007 cut 3 undone: every shader (the other sky's too) is compiled before the first frame.
+Remade against spec 024 (the shaders moved to src/garden/scene/shaders.ts). If it stops applying, remake it against the current code; don't drop it.
+
+--- a/src/garden/scene/shaders.ts
++++ b/src/garden/scene/shaders.ts
+@@ -44,7 +44,7 @@
+   const capped = (list: Object3D[]) =>
+     Promise.race([compile(list).then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), SHADER_CAP_MS))]);
+   return {
+-    first: () => capped(objects.filter((o) => drawn(o))),
++    first: () => capped(objects),
+     rest: () => capped(objects.filter((o) => !drawn(o))),
+   };
+ }

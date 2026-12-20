@@ -1,0 +1,14 @@
+E53 control (spec 011): Spec 007 cut 1 undone: the live island fades in over 0.9 s again, not 0.3 s.
+Made against main cd3cdc9. If it stops applying, remake it against the current code; don't drop it.
+
+--- a/src/components/Garden.astro
++++ b/src/components/Garden.astro
+@@ -125,7 +125,7 @@
+     height: 100%;
+     display: block;
+     opacity: 0;
+-    transition: opacity 0.3s ease-out; /* short: the poster matches the first frame (E17); spec 007 */
++    transition: opacity 0.9s ease-out; /* short: the poster matches the first frame (E17); spec 007 */
+     cursor: grab;
+     touch-action: pan-y;
+   }

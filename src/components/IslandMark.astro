@@ -1,0 +1,29 @@
+---
+// The site's mark (spec 009): the island, as a link home at the top left of note pages. The
+// drawing is decorative; the link carries the name. Night colours come from CSS alone (note
+// pages have no scripts, E6): the visitor's setting, or the homepage's sun/moon switch.
+import { islandCss, islandSvg } from "./island-mark.mjs";
+const svg = islandSvg({ attrs: 'aria-hidden="true" focusable="false" width="28" height="28"' });
+const css = islandCss(".island-mark");
+---
+
+<a href="/" class="island-mark" aria-label="Tim Griffin, home"><Fragment set:html={svg} /></a>
+<style is:inline set:html={css}></style>
+
+<style>
+  .island-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin-left: -0.25rem;
+    border-radius: 0.5rem;
+  }
+  .island-mark :global(svg) { width: 28px; height: 28px; display: block; transition: transform 0.25s ease; }
+  .island-mark:hover :global(svg) { transform: translateY(-2px); }
+  .island-mark:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .island-mark :global(svg) { transition: none; }
+  }
+</style>

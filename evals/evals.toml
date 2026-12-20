@@ -1,0 +1,1570 @@
+# Evals for specs/001-astro-migration.md (E1–E6) and specs/002-garden-island.md (E8–E21; E14 is manual) and specs/003-name-in-the-sky.md (E22–E25) and specs/004-homepage-polish.md (E26–E28) and specs/005-battleship-lite-note.md (E29) and specs/006-quick-fixes.md (E30-E32; E16 back to 100 ms) and specs/007-fast-start.md (E33-E34; E35 is Tim's iPhone reading) and specs/008-birds.md (E36-E38; E39 is Tim on the preview; E20 now tugs up to 40 times). And specs/009-site-mark-and-links.md (E40-E45, and E47-E48 for issues #31 and #32 folded in; E46 is Tim on the preview). And specs/010-harness-link.md (E49-E50). And specs/011-steady-fast-start.md (E52-E54 and E68; E34 rewritten).
+# Run in Claude Code with /harness:evals (the harness plugin, enabled in .claude/settings.json), e.g. /harness:evals --only E24.
+# Each case runs in a fresh temp copy (no node_modules), so each one installs first.
+
+[[eval]]
+id = "E1"
+checks = "The Astro site builds and writes dist/index.html"
+public = "The site builds into a working home page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && test -f dist/index.html"
+timeout = 600
+
+[[eval]]
+id = "E2"
+checks = "A note with an invalid stage fails the build, naming stage (control: the real build passes)"
+public = "A note with a bad stage stops the build"
+run = "npm ci --no-audit --no-fund --silent && npm run eval:schema"
+timeout = 600
+
+[[eval]]
+id = "E3"
+checks = "Every note page renders with its title and SEO tags, linked from its plant's page (which the homepage links; spec 015) and the sitemap; robots.txt and 404 page (control: at least one note found)"
+public = "Every note page has its title, search tags and links"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:pages"
+timeout = 600
+
+[[eval]]
+id = "E4"
+checks = "Old post is gone from the repo, dist and sitemap (control: sitemap has the first note)"
+public = "The old post is gone everywhere"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:old-post"
+timeout = 600
+
+[[eval]]
+id = "E5"
+checks = "Lighthouse (mobile) performance, accessibility, best practices and SEO each >= 95 on the homepage and a note page"
+public = "Home and note pages score 95+ on mobile Lighthouse"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:lighthouse"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E6"
+checks = "Pages don't wait on JavaScript: note pages have no scripts but JSON-LD, others only deferred ones (control: a blocking-script fixture is caught)"
+public = "Pages do not wait on JavaScript to show"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:js"
+timeout = 600
+
+[[eval]]
+id = "E8"
+checks = "The garden draws by day and night on laptop and phone; day and night differ; phone swipes scroll (controls: sky-only canvas rejected, self-diff is zero, list swipe scrolls)"
+public = "The garden draws by day and night on laptop and phone"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:garden-draws"
+timeout = 600
+
+[[eval]]
+id = "E9"
+checks = "Without a GPU (WebGL off, or software only) the poster and notes list show with no errors (control: ?eval shows the canvas)"
+public = "Without a graphics chip the poster and list still show"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:fallback"
+timeout = 600
+
+[[eval]]
+id = "E10"
+checks = "The garden's four stages give four kinds of plant, from a fixture build with one plant per stage (spec 015 moved one-plant-per-plant, hover and click to E80) (control: empty sky shows no label and goes nowhere)"
+public = "Each growth stage gets its own kind of plant"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:plants"
+timeout = 600
+
+[[eval]]
+id = "E11"
+checks = "Homepage JS before the garden <= 5 KB gz; garden <= 200 KB gz (control: garden code found)"
+public = "The page ships little script before the garden loads"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:js-budget"
+timeout = 600
+
+[[eval]]
+id = "E12"
+checks = "Some Lights On is one covered seedling labelled coming soon, no click-through, no repo link (control: dist search finds a known link)"
+public = "The private project shows only as a covered seedling"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:seedling"
+timeout = 600
+
+[[eval]]
+id = "E13"
+checks = "The garden moves normally and with reduce motion (spec 014: the slow turn stays), and is still with ?eval&still (control: a moving fixture's frames differ)"
+public = "The garden moves, and holds still when asked to"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:motion"
+timeout = 600
+
+[[eval]]
+id = "E15"
+checks = "A frame takes <= 60 draw calls and <= 100k triangles (laptop) / 50k (phone) (control: counts above 0)"
+public = "A frame stays under its draw-call and triangle budget"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:gpu"
+timeout = 600
+
+[[eval]]
+id = "E16"
+checks = "With a 4x slower CPU, loading and running the garden has no task over 100 ms and total blocking <= 150 ms (control: a 200 ms block is caught)"
+public = "On a slow CPU the garden never freezes the page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:main-thread"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E17"
+checks = "The garden poster is current (fingerprint), each file <= 60 KB, and matches the live first frame within 5% (controls: an added note, and an added plant, change the fingerprint; day vs night reads different)"
+public = "The garden poster is current and light"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:poster"
+timeout = 600
+
+[[eval]]
+id = "E18"
+checks = "Clicking the sun makes the whole page night, clicking the moon makes it day, for this visit (control: clicking empty sky changes nothing)"
+public = "Clicking the sun or moon switches day and night"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:sky-switch"
+timeout = 600
+
+[[eval]]
+id = "E19"
+checks = "A pulled cloud stretches without turning the island and springs back (control: an island drag turns it)"
+public = "A pulled cloud stretches and springs back"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:clouds"
+timeout = 600
+
+[[eval]]
+id = "E20"
+checks = "Letting go of a tugged cloud sometimes lets birds out, not every time, in up to 40 tugs (control: tapping empty sky lets none out)"
+public = "Letting go of a cloud sometimes lets birds out"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:cloud-birds"
+timeout = 600
+
+[[eval]]
+id = "E21"
+checks = "The plane is in view within 10 s and does a trick when clicked; no birds unless a cloud is pulled (control: empty sky starts no trick)"
+public = "The plane flies by and does a trick when clicked"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:sky-life"
+timeout = 600
+
+[[eval]]
+id = "E22"
+checks = "One h1 'Tim Griffin' with the tagline, in the garden's sky, not hidden, no duplicate name; note pages keep the link home (control: the note page's h1 is found)"
+public = "The name and tagline sit in the sky, shown once"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:title"
+timeout = 600
+
+[[eval]]
+id = "E23"
+checks = "Name and tagline reach 4.5:1 contrast against the sky, day and night, laptop and phone (control: pale text on a pale sky fails)"
+public = "The name and tagline are easy to read on the sky"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:title-contrast"
+timeout = 600
+
+[[eval]]
+id = "E24"
+checks = "The garden paints no 2D canvas gradients (iPhone dithering made speckles round the sun) (control: the search finds a sample)"
+public = "The garden paints no speckly 2D gradients"
+run = "npm run eval:no-canvas-gradients"
+timeout = 60
+
+[[eval]]
+id = "E25"
+checks = "A mouse click on a plant opens its page (/plants/<plant>/) at once (phones: see E31) (control: tapping empty sky does nothing)"
+public = "Clicking a plant opens its page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:tap-pause"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E26"
+checks = "Every plant in the homepage list shows its stage's plant icon, hidden from screen readers; Jost heading (spec 015: the count is E78's) (control: plants found)"
+public = "Each plant in the list shows its stage icon"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:note-list"
+timeout = 600
+
+[[eval]]
+id = "E27"
+checks = "Link, description, stage and footer reach 4.5:1 against the page, day and night (control: a pale pair fails)"
+public = "Links and text are easy to read, day and night"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:list-contrast"
+timeout = 600
+
+[[eval]]
+id = "E28"
+checks = "The garden fades into the page at the bottom (sides too on a laptop), day and night (control: open sky differs)"
+public = "The garden fades smoothly into the page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:soft-edges"
+timeout = 600
+
+[[eval]]
+id = "E29"
+checks = "Every note that names a repo links to it under its title (control: each page's title is found)"
+public = "Notes about a repo link to it under the title"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:note-repos"
+timeout = 600
+
+[[eval]]
+id = "E30"
+checks = "Pulling a cloud or pressing the plane doesn't pause the island's turn, laptop and phone (control: holding the island still does stop it)"
+public = "Tugging a cloud or the plane keeps the island turning"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:keeps-turning"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E31"
+checks = "On phones a tapped plant opens a card that fits the screen, waits for 'Read' (to /plants/<plant>/), closes on an outside or second tap and pauses the island; covered seedling says Coming soon (controls: empty sky opens nothing; an edge plant was tried)"
+public = "On phones a tapped plant opens a card that fits the screen"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:plant-card"
+timeout = 600
+
+[[eval]]
+id = "E32"
+checks = "On phones (360-430 px) the name starts at most 56 px down (control: the name is found inside the garden box)"
+public = "On phones the name sits near the top"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:name-height"
+timeout = 600
+
+[[eval]]
+id = "E33"
+checks = "?timing shows the garden's load phases in order with device, GPU and cache info, on phone, laptop and fallback, agreeing with the page (nothing-found: no panel without ?timing; control: the ?timing runs find it)"
+public = "The load-timing panel shows each step in order"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:load-timing"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E34"
+checks = "Phone, 4x slower CPU, first visit, day, 5 loads (spec 011): no load missing its live or ready time; no spec-007 speed-up lost (live -> ready gap <= 700 ms, <= 7 first-frame shaders, 3D code fetched before idle); on a quiet machine (busy cores from other work, CPU use over 1 s before and after and over each load, <= a third of the cores; else fails 'machine busy') median live <= 800 ms and ready <= 1,400 ms at normal speed: a fixed reference workload timed before each load, over 1.15x its normal 140 ms stretches the limits by at most x1.0625, over 1.25x or no reading fails 'machine slow' (controls: calibrated limits for set reference times; a garden live at 1.5 s and ready at 2 s fails; loads missing a time are named, not blamed on the fade)"
+public = "On a slow phone the garden still starts fast"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:fast-start"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E36"
+checks = "A cloud held 1.25 s or longer always lets birds out: 40 of 40 holds of 1.3 s (laptop), 10 of 10 (phone) (controls: 1.0 s pulls don't all; empty sky and reduce motion let none out)"
+public = "Holding a cloud long enough always lets birds out"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:bird-hold"
+timeout = 900
+lane = "timing"
+
+[[eval]]
+id = "E37"
+checks = "Short pulls let birds out 14-27% of the time over 300 pulls on fixed seeds 1-3, each seed 8-34% (controls: seed 1 repeats its sequence; 2 long holds count 2 flocks)"
+public = "Quick pulls let birds out about one time in five"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:bird-odds"
+timeout = 900
+lane = "timing"
+
+[[eval]]
+id = "E38"
+checks = "Phone, 4x slower CPU: a cloud held from the moment the garden is ready lets the first flock out with no task over 100 ms and total blocking <= 150 ms (control: a 200 ms block is caught)"
+public = "Pulling a cloud at start-up does not freeze the page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:bird-stutter"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E40"
+checks = "The island is the tab icon: favicon.ico with 16 and 32 px, favicon.svg with night colours, 180 px apple-touch-icon, linked from every page (controls: a 48-only .ico and a 64 px PNG are rejected)"
+public = "The island shows as the tab icon"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:favicon"
+timeout = 600
+
+[[eval]]
+id = "E41"
+checks = "Link previews show the island card: og.png 1200x630 under 300 KB, og:image with size and alt, twitter:card summary_large_image on every page (controls: a page with no og:image and a 600x315 PNG are rejected)"
+public = "Link previews show the island card"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:link-preview"
+timeout = 600
+
+[[eval]]
+id = "E42"
+checks = "GitHub and LinkedIn links on every page: exact URLs, named, rel=me, same tab, >= 24 px, focus ring, clicks go there; right of the Notes line (home), top right (notes); same markup everywhere; no Twitter/X (controls: an unnamed icon link and a planted x.com link are caught)"
+public = "GitHub and LinkedIn links work on every page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:social-links"
+timeout = 600
+
+[[eval]]
+id = "E43"
+checks = "Note pages: the island alone, top left, is a named link home that opens /; homepage: name in the sky unchanged, no mark beside it, no site header (controls: the svg search finds the plant icons; a text link reads as text)"
+public = "Note pages have a small island that links home"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:home-link"
+timeout = 600
+
+[[eval]]
+id = "E44"
+checks = "Island and link icons reach 3:1 against the page by day, by night and after the sun/moon switch (controls: pale green on cream and an empty patch fail)"
+public = "Island and link icons stand out from the page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:header-contrast"
+timeout = 600
+
+[[eval]]
+id = "E45"
+checks = "No layout shift: links and island stay within 1 px from DOMContentLoaded to 3 s after load; note pages shift <= 0.01 (control: a late banner scores > 0.01)"
+public = "Nothing jumps around while pages load"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:header-shift"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E47"
+checks = "Phone: after a plant card, Read and Back, and after a bfcache restore (pagehide + pageshow, persisted), no card is showing and the island turns (control: a forced-open card reads as open)"
+public = "Phone plant cards close after going back"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:card-back"
+timeout = 600
+
+[[eval]]
+id = "E48"
+checks = "Phone: the homepage starts at the top (scrollY 0, name >= 48 px down) on a fresh load and on a reload from 70 px scrolled (control: a note page's reload restores scroll)"
+public = "On phones the home page starts at the top"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:reload-top"
+timeout = 600
+
+# Spec 012 (README and LICENSE): E55-E57; E58 is Tim reading the README on GitHub. Plain file
+# checks, no install or build. Kept here, above E49, so they merge cleanly with spec 011's
+# entries at the end of the file.
+
+[[eval]]
+id = "E55"
+checks = "README.md has a title, the daytime garden poster (and not the night one) above the first section, and sections What this is, How it loads, Run it, Evals, How I work, License, each giving its facts (controls: a good fixture passes; a missing section, a missing day poster, an added night poster and a hidden runner are caught)"
+public = "The README has a poster and every section it should"
+run = "node evals/readme.mjs sections"
+timeout = 60
+
+[[eval]]
+id = "E56"
+checks = "Every relative link and image in README.md exists, and it never names the private harness repo (controls: a broken link and three forms of the repo name are caught; harness-other is not)"
+public = "README links all work and name no private repo"
+run = "node evals/readme.mjs links"
+timeout = 60
+
+[[eval]]
+id = "E57"
+checks = "LICENSE is MIT, (c) 2026 Tim Griffin, with the full MIT text, and says the notes in src/content/notes are all rights reserved (controls: a LICENSE covering the notes, and an ISC one, are caught)"
+public = "The license is MIT and keeps the notes reserved"
+run = "node evals/readme.mjs license"
+timeout = 60
+
+# Spec 013 (going public: agent and private files out of the repo): E59-E66; E67 is the move
+# landing on the main checkout after merge. Plain file and git checks, no install or build.
+# Kept here, above E49, so they merge cleanly with spec 011's entries at the end of the file.
+
+[[eval]]
+id = "E59"
+checks = "NOTES.md is untracked and git-ignored (controls: README.md is tracked and not ignored)"
+public = "Private working notes stay out of the repo"
+run = "node evals/go-public.mjs notes"
+timeout = 60
+
+[[eval]]
+id = "E60"
+checks = "CLAUDE.md is a short (<= 40 lines), neutral process doc: specs, evals.toml, the secret-scan hook; no NOTES.md, harness, local paths, Tim by name or the private game"
+public = "The contributor guide is short and neutral"
+run = "node evals/go-public.mjs claude-md"
+timeout = 60
+
+[[eval]]
+id = "E61"
+checks = "CLAUDE.local.md, NOTES.md and .claude/settings.local.json are git-ignored, untracked, and listed in a tracked .worktreeinclude"
+public = "Local-only files stay out of the repo"
+run = "node evals/go-public.mjs local"
+timeout = 60
+
+[[eval]]
+id = "E62"
+checks = "No tracked file under .claude/ declares a plugin marketplace or names harness; settings.local.json is ignored (control: the matcher catches a marketplace entry)"
+public = "No shared settings name private tooling"
+run = "node evals/go-public.mjs settings"
+timeout = 60
+
+[[eval]]
+id = "E63"
+checks = "No code under src/ (outside src/content) names Tim except as Tim Griffin, so no '(Tim, date)' sign-offs (controls: planted sign-offs caught, Tim Griffin and setTimeout not; index.astro scanned)"
+public = "Code comments carry no personal sign-offs"
+run = "node evals/go-public.mjs sign-offs"
+timeout = 60
+
+[[eval]]
+id = "E65"
+checks = "No tracked text file names the private harness repo in any form (controls: seven planted forms caught, the escaped slash of a regex literal among them, harness-other and 'personal AI harness' not; README.md read, >= 50 files scanned)"
+public = "No tracked file names the private repo"
+run = "node evals/go-public.mjs harness-name"
+timeout = 60
+
+[[eval]]
+id = "E66"
+checks = "Spec 012's out-of-scope line about .claude/settings.json has no private workflow words ('lead', 'the build's report') (control: the line is found)"
+public = "Written plans use no private workflow words"
+run = "node evals/go-public.mjs spec-wording"
+timeout = 60
+
+[[eval]]
+id = "E49"
+checks = "No built page links to or prints the private harness repo's URL, in any form (controls: planted variants are caught, harness-other is not; the scan finds the BattleshipLiteApp link)"
+public = "No built page links to the private repo"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:no-harness-link"
+timeout = 600
+
+[[eval]]
+id = "E50"
+checks = "Battleship Lite note: the 'It sat untouched' paragraph says 'personal AI harness' with no link; title and harness tag unchanged (controls: the paragraph is found; the old linked paragraph is caught)"
+public = "The Battleship Lite note describes its repo without a link"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:harness-wording"
+timeout = 600
+
+# specs/014-safari-motion.md (E69-E75, E116-E120): the garden in WebKit, the engine inside Safari. Needs `npm run setup:webkit` once.
+[[eval]]
+id = "E69"
+checks = "Guard: in WebKit the garden is live (not the poster) and moves with normal motion: island turns, clouds drift, canvas changes; laptop, phone, Low Power frame rates (30 and ~8 fps), older GPU names (Apple A9, PowerVR), no WEBGL_debug_renderer_info"
+public = "In Safari the garden is live and moving"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- live"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E70"
+checks = "In WebKit with Reduce Motion the island still turns slowly (control: it turns with normal motion)"
+public = "In Safari with reduced motion the island still turns slowly"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- turn"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E71"
+checks = "In WebKit with Reduce Motion the clouds still drift (control: they drift with normal motion)"
+public = "In Safari with reduced motion the clouds still drift"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- clouds"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E72"
+checks = "The ?timing panel names the motion setting: 'motion: reduced' or 'motion: full' (control: the panel says 'garden live')"
+public = "The timing panel names the motion setting"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- motion"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E73"
+checks = "The ?timing panel says 'loop: running' once the garden is live, with and without Reduce Motion (control: the panel says 'garden live')"
+public = "The timing panel shows the garden loop running"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- loop"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E74"
+checks = "?eval&still freezes the garden (angle, clouds and pixels unchanged for 1.5 s) for the evals that need still frames (control: plain ?eval moves)"
+public = "The still mode freezes the garden for checks"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- still"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E75"
+checks = "WebKit, phone: with the canvas fade skipped (no transitionend), the garden still reaches ready, the poster hides and what's on screen moves (control: no fault)"
+public = "A skipped fade does not leave the phone garden stuck"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- skipfade"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E116"
+checks = "WebKit, phone: with the canvas fade cancelled part way (transitioncancel), the garden still reaches ready, the poster hides and what's on screen moves (control: no fault)"
+public = "A cancelled fade does not leave the phone garden stuck"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- cancelfade"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E117"
+checks = "WebKit, phone: GPU trouble while loading doesn't leave the poster up: with shaders never reported compiled (COMPLETION_STATUS_KHR stays false), and with the WebGL context lost as the scene starts and restored 0.5 s later, the garden reaches ready and moves on screen (control: no fault)"
+public = "Graphics trouble never leaves the poster stuck on phones"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- gpu"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E118"
+checks = "WebKit, phone: a garden stuck loading (3D code download held) still shows the ?timing panel, saying it's stuck waiting for the download (controls: the request was held; a live garden shows its panel)"
+public = "A stuck download is reported in the timing panel"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- stuck"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E119"
+checks = "Guard: WebKit, phone, a Safari-15-era runtime (requestIdleCallback and the APIs added since Safari 15 deleted): the garden is live and moves on screen"
+public = "The garden runs on an older Safari engine"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- oldsafari"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E120"
+checks = "Every built script parses in Safari 15 (iOS 15, the first with WebGL 2): lowering it to safari15 changes nothing (controls: a class static block fixture is caught, a plain fixture passes)"
+public = "Every script runs in Safari 15"
+run = "npm ci --no-audit --no-fund --silent && npm run build && npm run eval:safari -- syntax"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E52"
+checks = "E34 is steady on a quiet machine: it passes 5 runs in a row on main as it is (spec 011, #28 and #36)"
+public = "The fast-start check gives the same answer every time"
+run = "npm ci --no-audit --no-fund --silent && npm run build && for i in 1 2 3 4 5; do echo \"E34 run $i of 5\"; npm run eval:fast-start || exit 1; done"
+timeout = 1200
+lane = "timing"
+
+[[eval]]
+id = "E53"
+checks = "E34 catches each spec-007 speed-up undone, by name: real patched builds with a 0.9 s fade, every shader compiled first, or the code download waiting for idle each fail E34 with 'lost cut: fade', 'lost cut: shaders' or 'lost cut: download', and only that one"
+public = "The fast-start check catches each speed-up being undone"
+run = "npm ci --no-audit --no-fund --silent && npm run eval:lost-cuts"
+timeout = 1200
+
+[[eval]]
+id = "E54"
+checks = "On a busy machine E34 doesn't judge the clock: with the busy reading forced to 99 (FAST_START_BUSY) it fails saying 'machine busy', and prints no clock verdict ('(max ') (spec 011)"
+public = "A busy computer does not skew the fast-start check"
+run = "npm ci --no-audit --no-fund --silent && npm run build && FAST_START_BUSY=99 npm run eval:fast-start > busy.log 2>&1; s=$?; cat busy.log; [ $s -ne 0 ] && grep -q 'machine busy' busy.log && ! grep -q '(max ' busy.log"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E68"
+checks = "On a slow machine E34 doesn't judge the clock: with the reference reading forced to 999 ms (FAST_START_REF_MS) it fails saying 'machine slow', and prints no clock verdict ('(max ') (spec 011 recheck)"
+public = "A slow computer does not skew the fast-start check"
+run = "npm ci --no-audit --no-fund --silent && npm run build && FAST_START_REF_MS=999 npm run eval:fast-start > slow.log 2>&1; s=$?; cat slow.log; [ $s -ne 0 ] && grep -q 'machine slow' slow.log && ! grep -q '(max ' slow.log"
+timeout = 600
+lane = "timing"
+
+# specs/015-notes-index.md (E76-E85; Tim's read of the preview has no ID). E84's Lighthouse half is a timing eval: run it on AC, in performance mode.
+[[eval]]
+id = "E76"
+checks = "Plants are a content collection and every note names one; a note with an unknown plant, or none, fails the build naming plant (control: the real build passes)"
+public = "Every note belongs to a real plant"
+run = "npm ci --no-audit --no-fund --silent && node evals/notes-index.mjs schema"
+timeout = 900
+
+[[eval]]
+id = "E77"
+checks = "Every plant has a page /plants/<plant>/: title, stage, description, SEO tags, in the sitemap, and a Contents list of its notes oldest first with date and stage (control: plants and notes found)"
+public = "Every plant has its own page with its notes listed"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs plant-pages"
+timeout = 600
+
+[[eval]]
+id = "E78"
+checks = "The homepage list is the island's table of contents: one entry per plant (icon, stage, link to its page) and no link to any single note; count line 'N plants · M notes'; a link to /notes/; Some Lights On has no link (control: plants found)"
+public = "The home list is a contents page for the island"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs home-toc"
+timeout = 600
+
+[[eval]]
+id = "E79"
+checks = "Without 3D: with JavaScript off every plant and /notes/ link is on the homepage; Tab reaches each with a visible focus ring and never lands in the garden (control: Tab reaches links)"
+public = "Without 3D every link is on the page and reachable by Tab"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs no-3d"
+timeout = 600
+
+[[eval]]
+id = "E80"
+checks = "The 3D garden grows one plant per plant, not per note: plant's stage, note count in plants() and the hover label, click opens /plants/<plant>/ (control: the covered seedling is there)"
+public = "The garden grows one plant per topic"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs garden"
+timeout = 600
+
+[[eval]]
+id = "E81"
+checks = "/notes/ lists every note newest first with date, plant link and tag links, and has a section per tag with exactly its notes (control: tags found)"
+public = "The notes page lists every note, newest first"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs notes-index"
+timeout = 600
+
+[[eval]]
+id = "E82"
+checks = "Every note page links its plant by name and links its tags to sections on /notes/ that exist (control: each page's h1 found)"
+public = "Every note links to its plant and tags"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs note-links"
+timeout = 600
+
+[[eval]]
+id = "E83"
+checks = "Plants This site and Battleship Lite exist; This site holds 'Making the garden fast' (a list of >= 3 performance strategies incl. picture first, 3D code loaded only when needed and plain HTML pages; no table, no KB/ms numbers) and 'Going public'; Battleship Lite holds its one note"
+public = "The first plants hold their notes and strategies"
+run = "node evals/notes-index.mjs content"
+timeout = 60
+
+[[eval]]
+id = "E84"
+checks = "/notes/ and every plant page ship no JavaScript but JSON-LD and have the site header (control: the homepage script is found); Lighthouse (mobile) >= 95 in all four categories on /notes/ and each plant page. Timing: run on AC, performance mode"
+public = "Notes and plant pages ship no script and score 95+"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs plain && node evals/lighthouse.mjs /notes/ /plants/this-site/ /plants/battleship-lite/"
+timeout = 900
+lane = "timing"
+
+[[eval]]
+id = "E85"
+checks = "A plant's stage can go back (Tim: 'statuses can go backwards'): a build with a plant moved one stage down (e.g. evergreen to budding) passes and shows the lower stage on the home list, its page and the 3D plant's kind (control: the real build shows the original stage)"
+public = "A plant can move back a stage and the site follows"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/notes-index.mjs stage-back"
+timeout = 900
+
+# Spec 016 (green toy island with sheep, #16): E86-E98; E99 is Tim on the preview. One script,
+# evals/sheep-island.mjs, with a part per eval. E94-E97 are guards (pass at the start).
+# (E69-E75 belong to spec 014 and E76-E85 to spec 015.)
+
+[[eval]]
+id = "E86"
+checks = "The stepping-stone path runs on to the bench: 19 stones, the last 0.3-0.65 from the bench's centre, no gap over 0.75 (control: >= 10 stones found)"
+public = "The stepping stones run all the way to the bench"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs path"
+timeout = 600
+
+[[eval]]
+id = "E87"
+checks = "The bush moves back to (4.05, -0.55), no other bush within 1.0 of the bench, the old (3.6, 0.6) bush gone; a lamp beside the bench (within 1.0) and no lamp on a path stone (control: bushes and lamps found)"
+public = "The bush, lamp and bench sit in their chosen spots"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs bench"
+timeout = 600
+
+[[eval]]
+id = "E88"
+checks = "Two sheep and a lamb (0.7) at Tim's spots, one InstancedMesh of 3 sharing the detail material, every plant >= 0.85 from a sheep, and >= 2 read as white wool on screen by day (control: plants found)"
+public = "Two sheep and a lamb graze on the island"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs sheep"
+timeout = 600
+
+[[eval]]
+id = "E89"
+checks = "No boulders: layout().rocks is empty and island.ts has no ROCKS, so the path's stones are the only stone (control: the path's stones are found)"
+public = "There are no boulders, only the path stones"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs rocks"
+timeout = 600
+
+[[eval]]
+id = "E90"
+checks = "The hop-up for #51: a round bush 0.55-0.85 up beside a round tree 1.4-1.6 up, <= 1.2 across and 0-0.9 up from bush to tree; rays down hit each top at the centre and the bush or crown half way out; plants keep r + 0.3 clear (control: groundAt tells the bench seat from the grass)"
+public = "A bush and a round tree make a hop-up"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs hops"
+timeout = 600
+
+[[eval]]
+id = "E91"
+checks = "From the opening view (laptop and phone) the bush and tree both show: on the canvas, not hidden (a ray from the camera), >= 18 / 7 px apart across the screen, the tree's top higher (control: both tops on the canvas)"
+public = "The bush and tree both show in the opening view"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs sideon"
+timeout = 600
+
+[[eval]]
+id = "E92"
+checks = "The toy palette and sky as picked (palette values, CSS day and night gradients), and the grass reads bright: median saturation >= 0.45 in the island-top box by day, today 0.38 (control: >= 40% of the box is green)"
+public = "The grass reads bright and the toy colours are kept"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs palette"
+timeout = 600
+
+[[eval]]
+id = "E93"
+checks = "The calmer night: hemi 0.7, rim 0.6, moon 0.55, hemiSky #3a4690, fog #141d4e, 110 stars, 30 fireflies kept; island-top median brightness <= 0.16 (today 0.229) and the brightest 0.5% >= 3.5x it (today 2.9x) (control: the lamps are seen, > 0.3)"
+public = "The night is calmer, with stars and lamps still bright"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs night"
+timeout = 600
+
+[[eval]]
+id = "E94"
+checks = "Guard: no mockup code (mock.ts, ?mock, MOCK) and no torii, toro, koi, sakura, cherry, bamboo or stone wall in src/ (controls: a planted torii is caught; lanternGeometry is found)"
+public = "No leftover mockup or off-theme scenery in the code"
+run = "node evals/sheep-island.mjs mockup"
+
+[[eval]]
+id = "E95"
+checks = "Guard: the 3D chunk (dist/_astro/scene.*.js) grows less than 8 KB raw and 3 KB + 256 B gzipped (level 9; +256 B from spec 024) from 605,796 / 154,637 bytes (main before spec 020 put Curly in the first frame; was 597,669 / 151,602 + 12 KB) (control: the chunk is found)"
+public = "The 3D code stays within its size budget"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs chunk"
+timeout = 600
+
+[[eval]]
+id = "E96"
+checks = "Guard: the page before the 3D code is under 80 KB on a first visit (HTML, CSS and entry script gzipped, the Jost woff2 files and the wide day poster) (control: poster, CSS and script found)"
+public = "The page before the 3D code stays under 80 KB"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs weight"
+timeout = 600
+
+[[eval]]
+id = "E97"
+checks = "Guard: a frame takes <= 38 draw calls and <= 21,600 triangles (laptop) / 18,600 (phone): spec 016's 31 and 20,400 / 17,400 plus Curly's budget (spec 020: 7 calls, 1,200 triangles) (control: counts above 0)"
+public = "A frame stays in budget with the new character"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs gpu"
+timeout = 600
+
+[[eval]]
+id = "E98"
+checks = "Walkable for #51: on a 0.2 grid with every prop and plant as a blocker, the hop steps, the bench and each sheep are reachable on foot from the path's start, and >= 90% of open ground is; no prop stands on a path stone (control: the path's end is reached)"
+public = "Every prop and sheep can be reached on foot"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs walk"
+timeout = 600
+
+# Spec 016, second pass (Tim on the preview, 2026-12-07): E126-E130.
+
+[[eval]]
+id = "E126"
+checks = "Nothing stands on a path: every prop, crown, plant and sign keeps 0.3 from the edge of every path stone, the main path's and each plant's own (a plant's own stones may reach its bed; the bench ends the main path) (control: main and side-path stones found)"
+public = "Nothing stands on a path"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs pathclear"
+timeout = 600
+
+[[eval]]
+id = "E127"
+checks = "A path to every plant: each has stepping stones of its own from the main path, built from the plant spots (branchTo in island.ts), and a walker on stones <= 0.75 apart reaches every plant from the path's start (control: the main path's end is reached)"
+public = "Every plant has its own path to the main one"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs branches"
+timeout = 600
+
+[[eval]]
+id = "E128"
+checks = "A lamp by every plant: beside it (r to r + 0.6 away), never between it and its path, and on screen (laptop and phone, opening view) no lamp nearer the camera stands over any plant or sign (control: plants found)"
+public = "Every plant has a lamp beside it"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs lamps"
+timeout = 600
+
+[[eval]]
+id = "E129"
+checks = "Spread out: plants, lamps, bushes, the hop bush and tree, sheep, chickens, bench and pond keep 0.3 between edges, plants 0.5 from each other (a plant's own lamp, the flock, the hens, the hop pair and the bench on the bank excepted) (control: plants and chickens found)"
+public = "Plants, props and animals have room to breathe"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs spacing"
+timeout = 600
+
+[[eval]]
+id = "E130"
+checks = "Two chickens: one InstancedMesh of 2 on the shared material, 0.35-0.65 of a sheep's height, each within 2.0 of a sheep or the bench (control: a frame is drawn)"
+public = "Two chickens wander near the sheep and bench"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs chickens"
+timeout = 600
+
+[[eval]]
+id = "E131"
+checks = "Every plant's sign faces its own path, as drawn: from the rendered mesh (the white card's triangles through the mesh's world matrix), a card face points within 20 degrees of the path's last stone, and the sign stands nearer that stone than the plant (control: a quarter-turned direction fails)"
+public = "Every sign faces its path"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/sheep-island.mjs signs"
+
+# Spec 018 (email icon beside GitHub and LinkedIn, #66): E121-E125. One script,
+# evals/email-link.mjs, with a part per eval. E42, E44 and E45 are guards the build re-runs.
+# (Spec 014-017 own the IDs between E69 and E120 on their own branches.)
+
+[[eval]]
+id = "E121"
+checks = "Every page, laptop and phone: one mailto link to hello@timgriffin.dev named 'Email Tim Griffin', last in the same labelled <nav> as GitHub, inline aria-hidden SVG (no image request), same tab, >= 24x24, tabbable (control: an unnamed icon link reads as unnamed)"
+public = "Every page has an email link beside GitHub"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/email-link.mjs present"
+timeout = 600
+
+[[eval]]
+id = "E122"
+checks = "The email icon matches the GitHub link's box, colour, radius, icon size, hover background and focus ring, sits in its row, and the row still ends within 8 px of the column (and on the Notes line at home), laptop and phone (control: a wider blue sibling is told apart)"
+public = "The email icon matches the GitHub icon look"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/email-link.mjs match"
+timeout = 600
+
+[[eval]]
+id = "E123"
+checks = "Plain mailto: every built page with the GitHub link has the literal href=\"mailto:hello@timgriffin.dev\" once, no script, noscript or inline handler in the links' <nav>, and no other mailto or personal address anywhere in dist/ (controls: a planted proton.me mailto and another @timgriffin.dev address are found; the alias alone isn't)"
+public = "The email link is a plain link with no stray addresses"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/email-link.mjs static"
+timeout = 600
+
+[[eval]]
+id = "E124"
+checks = "Phone, every page: a tap at the icon's centre lands on the email link, no script cancels its click, the page stays put (control: a link whose handler cancels the click reads as cancelled)"
+public = "Tapping the email icon on a phone opens the link"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/email-link.mjs tap"
+timeout = 600
+
+[[eval]]
+id = "E125"
+checks = "The email icon reaches 3:1 against the page (>= 10% of its pixels) by day, by night and after the sun/moon switch, homepage and a note page (control: an empty patch fails)"
+public = "The email icon stands out from the page"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/email-link.mjs contrast"
+timeout = 600
+
+# Spec 018 scope 6 (copy on click, homepage). E126-E135 are reserved for spec 016 (#16).
+[[eval]]
+id = "E136"
+checks = "Homepage, laptop and phone: a click on the email icon copies exactly hello@timgriffin.dev (writeText recorded), isn't cancelled, shows 'Email copied' in a polite live region that fades within 3 s, moves no link, keeps the href; no clipboard API is silent (control: a wrong copy with no note fails twice)"
+public = "Clicking the email icon copies the address"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/email-link.mjs copy"
+timeout = 600
+
+# Spec 021 (notes as one-pagers with the key lessons, kept current by a skill, #86): E190-E194.
+# One script, evals/notes-format.mjs, with a part per eval; plain file checks, no install or build.
+# E190 and E192 are guards (they pass today and must keep passing). E195 is Tim reading the drafts.
+
+[[eval]]
+id = "E190"
+checks = "Guard: every note and plant body is at most 600 words, one page (controls: 601 words fail, 600 pass; >= 3 notes and 2 plants read)"
+public = "Every note and plant page is 600 words or fewer"
+run = "node evals/notes-format.mjs words"
+timeout = 60
+
+[[eval]]
+id = "E191"
+checks = "Every note ends in '## What I learned' with ### Software development and/or AI engineering in that order and no Creativity heading, 1-3 bullets each, each <= 45 words; every plant is a summary of >= 30 words ending in a ## Creativity section of 1-6 bullets, with no What I learned (bullets count unindented run-on lines; controls: good notes pass with one or both headings; no section, no heading, swapped headings, a Creativity heading inside or above the section, a 60-word run-on bullet, four bullets or a later section fail; a good plant passes; a plant with lessons, no summary, no Creativity or seven bullets fails)"
+public = "Every note ends with what was learned, in short bullets"
+run = "node evals/notes-format.mjs lessons"
+timeout = 60
+
+[[eval]]
+id = "E192"
+checks = "Guard: no note or plant links or names the private AI repo or its step commands, names the unannounced game, says whose relation someone is (the rule in evals/lib/people.mjs), or gains tags (controls: each planted leak is caught; 'my personal AI' phrase allowed)"
+public = "Notes name nothing private and gain no tags"
+run = "node evals/notes-format.mjs privacy"
+timeout = 60
+
+[[eval]]
+id = "E193"
+checks = ".claude/skills/update-notes/SKILL.md exists with name update-notes, a description, and its rules: 600 words, What I learned and the three headings, plant pages as summaries with a Creativity section and without lessons, no Creativity in notes, Creativity as creative choices not technical wit with its good and bad examples, at most three, git log, merged PRs, updated date, first person, pull request, never merge, notes-format.mjs, the unannounced game, real people, tags; and never names the private repo's tool (E62)"
+public = "The note-writing rules are written down in one place"
+run = "node evals/notes-format.mjs skill"
+timeout = 60
+
+[[eval]]
+id = "E194"
+checks = "The This site plant is updated 2026-12-08 or later and its text covers the notes index (#59), sheep island (#16), Safari fix (#38), email icon (#66) and garden game (#51) by Curly or 'have a wander' (control: only the covered seedling naming a game fails)"
+public = "The page about this site covers its latest work"
+run = "node evals/notes-format.mjs this-site"
+timeout = 60
+
+# Spec 020 (Curly's garden game, #51): E146-E182, E184-E189 and E196-E198 (E190-E195 are spec 021's); E183 is Tim playing the preview.
+# One script, evals/garden-game.mjs <part>. E146, E165, E170 and E181 read src/ and run the sim in Node (no install).
+
+[[eval]]
+id = "E146"
+checks = "The game is split into sim (pure: no DOM, clocks, Math.random or render/input imports), cutscenes, render, input and island data; no file in src/garden/game over 400 lines; no prototype left (controls: a planted Math.random() is caught; PATH is found where the island is read)"
+public = "The game code is split into small, clear parts"
+run = "node evals/garden-game.mjs modules"
+timeout = 120
+
+[[eval]]
+id = "E147"
+checks = "The sim runs in Node on the live layout, the same twice step by step, with no hidden state, and ends where the browser's run of the same script does (control: a command a step later changes the end)"
+public = "The game logic gives the same result every time"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs headless"
+timeout = 600
+
+[[eval]]
+id = "E148"
+checks = "A fixed 60 Hz step: 30, 60 and 144 Hz frames end identically; a 1 s frame is 6 steps; no steps while hidden (control: 10 frames of 16.67 ms are 10 steps)"
+public = "The game runs at a fixed pace on any screen"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs fixed-step"
+timeout = 600
+
+[[eval]]
+id = "E149"
+checks = "The game is its own chunk(s), <= 60 KB raw / 21 KB gzipped, no three.js copy, the tune panel separate; scene chunk <= 613,988 / 157,965 (gzip level 9, as E95; +256 B from spec 024); reached only by import(), never named before 3D (control: the scene chunk is found)"
+public = "The game loads as its own small download"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs chunks"
+timeout = 600
+
+[[eval]]
+id = "E150"
+checks = "Laptop and phone: no game chunk before the garden is ready; with Save-Data none until 'have a wander', which loads it and starts play; no tune chunk without ?tune (control: with ?tune it loads)"
+public = "The game loads only after the garden is ready"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs loading"
+timeout = 900
+
+[[eval]]
+id = "E151"
+checks = "Curly in the first frame: <= 7 draw calls and <= 1,200 triangles, every mesh on a program another garden mesh uses; frame <= 38 calls, <= 21,600 / 18,600 triangles (control: he has >= 5 meshes)"
+public = "The character adds little to a frame"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs frame"
+timeout = 600
+
+[[eval]]
+id = "E152"
+checks = "Curly's bench idle updates on screen only (0 updates over 2 s out of view), stays still with reduce motion, and sitPose(t) is pure (control: on screen his pose changes)"
+public = "The bench idle animation runs only when seen"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs idle"
+timeout = 600
+
+[[eval]]
+id = "E153"
+checks = "'have a wander' is a button styled as the tagline text, named for the game, 14 strolling letter slots (4px, 2.8s, 0.12s; 6px on hover); still with a dotted underline under reduce motion; plain text without WebGL (control: 'Software engineer' isn't a button)"
+public = "The wander button looks like the tagline"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs tagline"
+timeout = 900
+
+[[eval]]
+id = "E154"
+checks = "While playing it reads 'done wandering' (morphed letter by letter, renamed); a click or Esc leaves with garden:stopped and focus back; quick start-leave-start ends right (control: garden:playing fires)"
+public = "The wander button turns into a way to leave"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs toggle"
+timeout = 900
+
+[[eval]]
+id = "E155"
+checks = "In play, laptop and phone: nothing new on screen, no cue drawn over a whole pass, no readout text (control: ?tune shows its panel)"
+public = "Playing adds nothing to the screen but the character"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs no-hud"
+timeout = 900
+
+[[eval]]
+id = "E156"
+checks = "In and out of play the plane and camera never move over 3x their median per frame (also across the loop's wrap); Curly starts where the garden had him and ends on the seat; the island's turn eases down and back"
+public = "The camera and plane move smoothly in and out of play"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs seamless"
+timeout = 900
+lane = "timing"
+
+[[eval]]
+id = "E157"
+checks = "Curly hops off the bench on the path side, strolls >= 1.2 to a path stone; after a ride, 'leave' walks him back at 1.6x and he sits from the path side"
+public = "The character hops off the bench and strolls to the path"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs bench"
+timeout = 900
+
+[[eval]]
+id = "E158"
+checks = "On the bench in play he sits facing its way with the camera in front, stands within 0.12 s of a tap; on the hop tree he watches the plane (0.15 rad)"
+public = "The character sits facing the right way and stands on a tap"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs watch"
+timeout = 600
+
+[[eval]]
+id = "E159"
+checks = "The walk grid blocks every prop from the layout and keeps every stone open; 20 seeded walks stay on open cells at A* cost; a blocked tap goes to the nearest open cell (control: blocked cells found)"
+public = "The walk map blocks props and keeps the stones open"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs walk"
+timeout = 900
+
+[[eval]]
+id = "E160"
+checks = "No stutter: four walks never flip, speed up or step back near the stop; the gait phase only moves forwards and its weight fades to 0 within 0.5 s (control: the prototype's old decay is caught)"
+public = "Walking never stutters or steps back"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs stops"
+timeout = 600
+
+[[eval]]
+id = "E161"
+checks = "A held, moving pointer is followed, repathing at most every 0.12 s; a 0.15 s tap isn't a hold"
+public = "Holding the pointer makes him follow it"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs follow"
+timeout = 600
+
+[[eval]]
+id = "E162"
+checks = "Platform tops match the drawn meshes (0.06); hops take the prototype's arc (height hopArc + |dy|/2 over the line; control: a flat 0.45 peak is told apart) in 0.3-0.5 s and land on the top; a tree from the grass does nothing; bush then tree works (hop tree and a note tree)"
+public = "Hops follow the drawn tops and land cleanly"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs hops"
+timeout = 600
+
+[[eval]]
+id = "E163"
+checks = "With the island forced to turn, his feet stay on the surface in world space, clicks pick the right spots, and the climb lands on the tree top"
+public = "Walking works while the island turns"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs island-space"
+timeout = 600
+
+[[eval]]
+id = "E164"
+checks = "Curly is 0.63-0.655 tall (the signed-off model) with a 0.135 head, and within 2% of his rest shape after the bench hop, a walk, a hop and the joyride landing"
+public = "The character keeps his size and shape"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs proportions"
+timeout = 600
+
+[[eval]]
+id = "E165"
+checks = "sim/tuning.ts holds exactly the 56 values (48 signed off, plus the tagline dodge's 2, the tree zoom's 3, rideIn, rideSpring and loopTime) (no cloudTime or recovery), each used (control: catchWindow 0.8 is caught)"
+public = "The game tuning values are all accounted for and used"
+run = "node evals/garden-game.mjs tuning"
+timeout = 120
+
+[[eval]]
+id = "E166"
+checks = "The plane's line passes >= planeGap beyond the hop tree, 0.35 below its top, within reach, never inside the rim + 0.25"
+public = "The plane line passes just above the hop tree"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs plane-line"
+timeout = 600
+
+[[eval]]
+id = "E167"
+checks = "From the hop tree a hop at catchIn() catches; the window is 1.8 s; a hop 0.7 s after it misses; no catch without a plane hop or from the island's far side (control: a reach across the island catches); no catch cue is drawn"
+public = "A well-timed hop from the tree catches the plane"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs catch"
+timeout = 600
+
+[[eval]]
+id = "E168"
+checks = "Day and night: the joyride ignores input, hands back control in 6-8 s, keeps him in the cockpit exactly, loops and rolls a whole turn, turns smoothly, with puffs between tricks by day and stars by night"
+public = "The joyride runs day and night, then gives back the reins"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs joyride"
+timeout = 900
+
+[[eval]]
+id = "E169"
+checks = "The joyride lands him within 0.15 of the drop-off spot (by the sheep and chickens), on land, and the plane rejoins its line without a pop"
+public = "The joyride lands him at the drop-off spot"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs dropoff"
+timeout = 600
+
+[[eval]]
+id = "E170"
+checks = "The joyride is data (no functions) with its tricks at 1.2-2.8, 2.9-3.8, 4.1-5.0 s; sequence.ts plays a fixture twice the same (control: its 0.5 s event fires at step 30)"
+public = "The joyride is plain data with its tricks on time"
+run = "node evals/garden-game.mjs sequences"
+timeout = 120
+
+[[eval]]
+id = "E171"
+checks = "Round the pond on foot; a tap in it makes him swim at chest depth and swim speed with ripples, in the swimming pose only out of his depth (not wading at the edge); a tap on the grass brings him out"
+public = "He wades and swims through the pond"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs swim"
+timeout = 900
+
+[[eval]]
+id = "E172"
+checks = "The frog hops from its pad to the far bank in 2-3 hops when he gets in, and back 1.2 s after he's out"
+public = "The frog hops away when he gets in the pond"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs frog"
+timeout = 900
+
+[[eval]]
+id = "E173"
+checks = "A missed plane hop: a 0.9 fall, three birds from a cloud (one mesh, shared program), 0.75 s swoop, 2 s carry, set down where he stood; walks never fall; no cloud or fade recovery left"
+public = "A missed plane hop ends with a bird ride home"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs rescue"
+timeout = 900
+
+[[eval]]
+id = "E174"
+checks = "Lamplight on Curly is (1 - d/1.8)^2 of a pale #fff0dc at 0.10, from plant lamps too, 0 far away and by day; no PointLight"
+public = "Lamplight softly lights the character at night"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs lamplight"
+timeout = 900
+
+[[eval]]
+id = "E175"
+checks = "In play the sun and moon switch the garden and page between day and night within 2.5 s, with a pointer cursor; the choice lasts the visit and isn't stored"
+public = "The sun and moon switch day and night while playing"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs sun"
+timeout = 600
+lane = "timing"
+
+[[eval]]
+id = "E176"
+checks = "Curly's look: hair #74472a with a #3a2010 night glow, skin #f1cba6, top, denim and shoes, two arms, no skin showing on his crown from 5 views"
+public = "The character looks as signed off"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs look"
+timeout = 600
+
+[[eval]]
+id = "E177"
+checks = "Through the joyride his head stays >= 0.03 clear of the wheel, which shows only while he flies"
+public = "His head stays clear of the wheel in the joyride"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs cockpit"
+timeout = 600
+
+[[eval]]
+id = "E178"
+checks = "Tab reaches 'have a wander' and Enter plays; Tab moves a ring between targets and Enter sends him; from a note tree Tab offers the plane (in Node; control: not from a bush); Esc leaves with focus back"
+public = "The game works from the keyboard"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs keyboard"
+timeout = 600
+
+[[eval]]
+id = "E179"
+checks = "In play a plant tap moves him and opens nothing; touch-action none only in play (control: after leaving a plant tap opens it)"
+public = "While playing, tapping a plant walks him instead"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs taps"
+timeout = 900
+lane = "timing"
+
+[[eval]]
+id = "E180"
+checks = "On a phone taps walk and hop him, the camera is 1.2x as far back, and the tagline stays >= 40 px from the plane over a pass from 7 spots"
+public = "On phones taps walk him and the camera pulls back"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs phone"
+timeout = 900
+
+[[eval]]
+id = "E181"
+checks = "The feature registry lists the game's parts; a fixture feature adds a moving platform, a moving blocker, a sky tap target, a night-only actor and a sequence with no other file touched"
+public = "New game parts plug in without touching other files"
+run = "node evals/garden-game.mjs features"
+timeout = 120
+
+[[eval]]
+id = "E182"
+checks = "?tune: six plain-English sliders on top, closed groups, live changes, Copy settings and saves hold only what changed, Hide folds it"
+public = "The tuning panel has plain sliders and saves changes"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs tune"
+timeout = 900
+
+[[eval]]
+id = "E184"
+checks = "Phone, CPU x4, day and night, the first joyride after a load: no frame over 80 ms from the catch to the loop's end, and no shader compiled or geometry uploaded while it plays (controls: a mid-ride compile is counted, a 150 ms block caught)"
+public = "On a slow phone the first joyride plays smoothly"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs ridesmooth"
+timeout = 900
+lane = "timing"
+
+[[eval]]
+id = "E185"
+checks = "Phone and laptop, play from the tagline: standing at the bench's front, behind it and beside it, a click on its seat, backrest or end hops him onto it (control: a click on the grass beside it walks him and leaves him on the ground)"
+public = "A click on the bench seat, back or end hops him on"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs benchTaps"
+timeout = 900
+
+[[eval]]
+id = "E186"
+checks = "The joyride fed through the game's frame clock at 33-34 ms frames (an iPhone at 30 Hz) moves the plane and Curly frame by frame as an exact 30 Hz does, and at 16.8-17.1 ms (~59 Hz) as an exact 60 Hz, within 10% of a median move (control: 1.8/2.2-step frames are caught)"
+public = "The joyride looks the same at 30 and 60 frames a second"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs even"
+timeout = 900
+
+[[eval]]
+id = "E187"
+checks = "Phone and laptop, play from the tagline: up the hop tree the camera stands back (>1.1x), the plane through its approach and his head and feet stay >= 0.3 of the frame from every edge, and back down it stands where it did (control: treeZoom 0 misses the margin on the phone)"
+public = "Up the hop tree the camera keeps everyone in frame"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs treecam"
+timeout = 900
+
+[[eval]]
+id = "E188"
+checks = "The plane's way in and way home stay >= 0.5 above the island: leaving after 30-135 s of play in the browser (over its ground, plants and trees), and both ways in Node over 12 island angles x 10 garden plane clocks (control: straight lines between the same ends cross the island, both ways)"
+public = "The plane way in and out stays above the island"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs rejoin"
+timeout = 900
+
+[[eval]]
+id = "E189"
+checks = "In Node on the live layout, from the catch to 2.5 s after control comes back: the plane's rotation per step changes <= 3 deg step to step, it turns <= 6.5 deg a step outside the barrel roll, no roll wobble > 1 deg round the hand-back; to the loop's end the camera's velocities change <= 1.5 units/s a step and before it the plane's speed <= 0.5 (controls: a snap, a camera jump, a position jump and a roll wobble are caught)"
+public = "The plane turns smoothly through the catch and ride"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs flip"
+timeout = 600
+
+[[eval]]
+id = "E196"
+checks = "Phone 375x812, up the hop tree at 0, 9 and 17 s: through the last 1.5 s before the plane's catchable and the catchable span, the plane and he stay >= 24 px inside the safe area (below a 47 px notch, 48 px clear of the tagline) and his feet sit 55-65% down the canvas (control: treeShift 0 sits higher)"
+public = "On a phone the plane and character stay inside the safe area"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs treesafe"
+timeout = 900
+
+[[eval]]
+id = "E197"
+checks = "Day and night, a full ride: he lands on the drop-off spot, open grass within 1.5 of the sheep and chickens but clear of them, >= 1.2 from every plant's sign, 0.8 past every bed and 0.6 from every lamp (control: the spot before, at the seedling's sign, fails)"
+public = "The joyride lands him on open grass, clear of everything"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs dropoffHerd"
+timeout = 900
+
+[[eval]]
+id = "E198"
+checks = "From play's start, the intro, climb, catch and ride in one run with no browser frame between: whenever he's seated he's within 1e-6 of the cockpit as drawn (the game draws the island's turn itself; control: the island turned 0.03 rad by hand is caught)"
+public = "He stays exactly in the cockpit through the whole ride"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/garden-game.mjs onedraw"
+timeout = 600
+
+# specs/023-azure-hosting.md (E220-E229, and the E236 guard): hosting on Azure Static Web Apps with
+# Terraform. The infra parts need scripts/setup-infra-tools.sh (run by the eval itself) and network
+# for the provider and TFLint plugin downloads; none needs an Azure sign-in. Live checks that do
+# (E230-E235) are in evals/live.toml. E238-E239 are spare for this spec.
+[[eval]]
+id = "E220"
+checks = "terraform fmt -check passes on infra/ and infra/bootstrap/ (controls: a misformatted file fails, a formatted one passes)"
+public = "The infrastructure code is formatted"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs fmt"
+timeout = 600
+
+[[eval]]
+id = "E221"
+checks = "terraform validate passes on both roots, each with required_version, azurerm pinned ~> 5.x and a committed lock file (controls: a valid config passes, an unknown argument fails)"
+public = "The infrastructure code is valid, with pinned versions"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs validate"
+timeout = 900
+
+[[eval]]
+id = "E222"
+checks = "tflint (recommended preset + azurerm ruleset from infra/.tflint.hcl) finds nothing in either root (controls: a deprecated interpolation is caught, a clean config passes)"
+public = "The infrastructure code passes its linter"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs tflint"
+timeout = 900
+
+[[eval]]
+id = "E223"
+checks = "Infra pins: one Free SWA; azurerm backend with Entra auth; OIDC identity trusted for the production and preview environments only; custom role (read + listSecrets) on the SWA alone; apex by TXT and www by CNAME; private, key-less, versioned, prevent_destroy state storage; no keys or api_key anywhere (controls: a good fixture passes, 9 planted mistakes caught)"
+public = "Hosting uses the free plan and short-lived sign-ins"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs infra"
+timeout = 300
+
+[[eval]]
+id = "E237"
+checks = "Resource providers: each Terraform root registers every Azure namespace its resources need (Microsoft.Storage in bootstrap; Microsoft.Web, Microsoft.ManagedIdentity and Microsoft.Consumption in infra), in the azurerm provider block with resource_provider_registrations set explicitly, or with registration resources (controls: a good config and the resource form pass; 4 planted mistakes caught: no registration, a missing namespace, the default list left to decide, a storage resource with no Microsoft.Storage)"
+public = "Each Azure service the site needs is registered"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs providers"
+timeout = 300
+
+[[eval]]
+id = "E224"
+checks = "Workflow lint: no stored secrets but GITHUB_TOKEN, no creds or client secrets, OIDC login from repo variables with id-token: write, deploy token fetched by az and masked, actions pinned to commits, fork guard, Azure jobs in an environment, no pull_request_target; deploys main, previews PRs and closes them (controls: a good fixture passes, 10 planted mistakes caught)"
+public = "The deploy job stores no secrets and pins its actions"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs workflow"
+timeout = 300
+
+[[eval]]
+id = "E225"
+checks = "The deploy job's build steps (before Azure sign-in), run as written, make a dist/ byte-identical to npm run build, and to main's build at the merge-base unless the branch edits site sources; no SWA config or api/ in dist (controls: identical dirs match, one changed byte is caught)"
+public = "The deploy uploads exactly what the build makes"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/azure.mjs parity"
+timeout = 1200
+
+[[eval]]
+id = "E226"
+checks = "staticwebapp.config.json lives outside the build (config_file_location): 404s serve /404.html, trailingSlash auto, /_astro/* immutable, no navigationFallback, no roles (controls: a good fixture passes, a fallback and a missing 404 are caught)"
+public = "Missing pages get the 404 page, and assets cache forever"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs swa-config"
+timeout = 300
+
+[[eval]]
+id = "E227"
+checks = "api/ is a managed-function app: host.json 2.0 with an extension bundle, a private package.json, a README, no src/pages/api and no SSR adapter (spec 022 added the first function, so the \"still empty\" checks are retired)"
+public = "The server folder is set up for Azure functions"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs api"
+timeout = 300
+
+[[eval]]
+id = "E228"
+checks = "infra/README.md runbook: bootstrap (az login, apply, migrate state, main apply), deploys, cutover table of DNS-only TXT @, CNAME @ and CNAME www with the TTL lowered first, and rollback records for @ and www with real values; README.md says Azure and links it; vercel.json stays (controls: a good fixture passes, 4 planted mistakes caught)"
+public = "The hosting runbook covers setup, deploys and cutover"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs runbook"
+timeout = 300
+
+[[eval]]
+id = "E229"
+checks = "Cost alerts: one monthly consumption budget of at most 10, alerting at 50% and 100% of actual and 100% of forecast spend, emailed to a variable with no default; no email address in any .tf; *.tfvars ignored (controls: a good fixture passes, 6 planted mistakes caught)"
+public = "A small budget alerts before any Azure spend grows"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs budget"
+timeout = 300
+
+[[eval]]
+id = "E236"
+checks = "Guard, on branches that change infra/ or the deploy workflow: every existing eval in evals.toml and every existing evals/ file is unchanged from the merge-base with main, so the old evals judge the Azure build as they judged Vercel's (controls: an added eval passes, a changed run line is caught, >= 100 evals read)"
+public = "The hosting move left every earlier check unchanged"
+run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs untouched"
+timeout = 120
+
+# specs/022-growing-tab.md (the Growing tab, #99): E200-E209. Tim's read of the preview has no ID.
+# names/contract/sanitise/route need no build; route imports api/src/growing.ts and answers for GitHub itself.
+[[eval]]
+id = "E200"
+checks = "Every eval has a public name: <= 60 characters, unique, plain words, no private names, paths, links, tokens or eval jargon (controls: 12 planted bad names caught, 3 good ones pass; >= 150 evals read)"
+public = "Every check has a short public name"
+run = "node evals/growing.mjs names"
+timeout = 60
+
+[[eval]]
+id = "E201"
+checks = "api/src/contract.ts reads the public line format ('E189 pass Name · measure') from a check run and from commit statuses into the same shape, rejecting malformed lines (controls: 8 malformed lines refused, another app's status ignored)"
+public = "Check results are read in one public format"
+run = "node evals/growing.mjs contract"
+timeout = 60
+
+[[eval]]
+id = "E202"
+checks = "Lines naming paths, tokens, email addresses, links or private words are dropped, counted as hidden and absent from the output, in check runs and statuses; clean lines kept verbatim; output capped at 500 lines (control: each planted fragment is in its line)"
+public = "Paths, keys and private words never reach the page"
+run = "node evals/growing.mjs sanitise"
+timeout = 60
+
+[[eval]]
+id = "E203"
+checks = "api/src/growing.ts (the Static Web Apps function's logic) against a stand-in GitHub: running PR shown first, main when idle, none when empty; token sent to GitHub, never in the reply; If-None-Match once the cache expires; public, s-maxage=60, no cookie or Vary split; 20 calls within 60 s make one round of GitHub requests; <= 5 GitHub requests a call; default poll 60; rate limit or no GitHub gives a 200 with an honest state and poll >= 300"
+public = "The site reads GitHub safely and politely"
+run = "npm ci --no-audit --no-fund --silent && node evals/growing.mjs route"
+timeout = 300
+
+[[eval]]
+id = "E204"
+checks = "Homepage, laptop, phone and no WebGL: Growing and Notes tabs, Growing selected and shown at DOMContentLoaded (notes hidden), but Notes where the garden falls back (no WebGL); no tab code or /api/growing request before the load event or before the garden is up, then both within 3 s; a Notes click shows the notes; arrow keys and /#notes work; with no JS the notes list shows and no dead Growing button"
+public = "The Growing tab opens first, once the page has loaded"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs tab"
+timeout = 600
+weight = 2
+
+[[eval]]
+id = "E205"
+checks = "The tab fetches only while open and the page visible (none while hidden, one soon after it shows again), at the reply's poll interval (default 60 s), doubling the wait while replies are unchanged and back to the interval on a change, never two requests at once (controls: changing replies at poll 1 s give 4-7 requests in 5.5 s)"
+public = "The Growing tab checks in only while open"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs poll"
+timeout = 600
+weight = 2
+
+[[eval]]
+id = "E206"
+checks = "Lines stream in as 'E189 ✓ Name · measure' rows (✗ fail, – skip), old rows kept, names as text not HTML; dot on the tab only while running; idle says passed or failed, 'ran 12 min ago' / 'ran 3 h ago', hidden lines, and links the PR or commit; first in the panel one plain line, 'This site is built with AI agents and checked by N tests on every change. Watch them run.', N the run's total, no private words but 'agent', allowed in this line only"
+public = "Results stream in line by line"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs stream"
+timeout = 600
+weight = 2
+
+[[eval]]
+id = "E207"
+checks = "With Reduce Motion the running dot shows but doesn't pulse (control: with normal motion it pulses)"
+public = "Reduce Motion stops the pulsing dot"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs motion"
+timeout = 600
+weight = 2
+
+[[eval]]
+id = "E208"
+checks = "No runs: 'No check runs yet', no rows, no dot; GitHub unreachable (state or HTTP 500): last rows kept, 'Can't reach GitHub', no dot; no file in dist/ holds a made-up result line (control: a planted line is matched)"
+public = "Nothing running shows honest words, not made-up results"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs empty"
+timeout = 600
+weight = 2
+
+[[eval]]
+id = "E209"
+checks = "The tab is its own growing*.js chunk (<= 12 KB raw / 5 KB gzipped, no three.js), reached only by import(); homepage HTML + entry scripts <= 8,442 B gzipped (6,906 on main + 1.5 KB); no other page loads it; no client code calls api.github.com or names the token (control: the scene chunk is found)"
+public = "The Growing tab stays out of the first load"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs weight"
+timeout = 600
+
+# Spec 022, provenance (added after the lead chat, 2026-12-08: "how can we PROVE the verification is legit?"): E210-E214.
+[[eval]]
+id = "E210"
+checks = "Where a line ran comes from GitHub's record of who posted it (the github-actions app or bot = GitHub; any other app or user = local), never its text; each line keeps its shard's log URL; the route merges a commit's shards and local statuses and lists recent runs, red and failing-first ones included (<= 6 requests)"
+public = "Where each result ran comes from GitHub itself"
+run = "npm ci --no-audit --no-fund --silent && node evals/growing.mjs provenance"
+timeout = 300
+
+[[eval]]
+id = "E211"
+checks = "Each row says 'ran on GitHub' (linking its CI log) or 'ran locally' (linking the commit); the run shows its short SHA linked; history keeps the red run as ✗ and labels the failing-first run; a link says how to rerun the checks"
+public = "Each result links its log and keeps red runs"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs trail"
+timeout = 600
+weight = 2
+
+[[eval]]
+id = "E212"
+checks = "npm run checks (scripts/checks.mjs) lists every eval with where it runs, runs them printing contract lines with measures, skips local-only checks with --ci, exits 0 under --baseline only if every check fails, and with --post creates and completes one check run on GITHUB_SHA linked to the Actions run, never posting a check's own output; and from a clean clone of this commit, with a fresh HOME and no token, the README's 'Check it yourself' commands install, set up Chrome and give the same --ci --list and the same pass/fail lines as this checkout for E201, E202, E213 and E8"
+public = "Anyone can rerun the checks with one command"
+run = "node evals/growing.mjs runner && node evals/growing.mjs clean-clone"
+timeout = 1800
+weight = 2
+
+[[eval]]
+id = "E213"
+checks = ".github/workflows/checks.yml runs npm run checks -- --ci --post on pull requests, main and by hand (ref, only, baseline), sharded, with only contents: read and checks: write, no pull_request_target, no other secrets, actions pinned to SHAs; README's 'Check it yourself' gives the clone-to-checks commands (control: README read)"
+public = "GitHub runs the checks on every pull request"
+run = "node evals/growing.mjs workflow"
+timeout = 60
+
+[[eval]]
+id = "E214"
+checks = "Every spec from 022 on has a '**Baseline run:**' line linking this repo's Actions run where its checks failed first (controls: a planted line matches, another repo's doesn't; spec 022 is checked)"
+public = "Each plan links the run where its checks failed first"
+run = "node evals/growing.mjs baseline-link"
+timeout = 60
+
+# Spec 022, security (Azure Static Web Apps hosting, 2026-12-09; issue #99): E215-E219. E203 also covers the cache.
+[[eval]]
+id = "E215"
+checks = "The route's reply holds only allowlisted public names (api/src/public-names.json, in step with evals.toml / 022-public-names.tsv), results, measures, times and links it builds itself: a stand-in GitHub with a private repo's name, PR title and body, branch, user, outside links, names not on the list and fake measures leaks none of it, and every field passes the contract's shape (controls: the shape check flags a stray name, key and link)"
+public = "Only approved names and numbers leave the server"
+run = "npm ci --no-audit --no-fund --silent && node evals/growing.mjs allowlist"
+timeout = 300
+
+[[eval]]
+id = "E216"
+checks = "Only the route (api/src/growing.ts) names GITHUB_TOKEN, reading process.env at request time (no import.meta.env, no PUBLIC_, nothing in astro.config, staticwebapp.config.json or api/*.json, no tracked .env); site and api/ built with a random canary token, no built file holds it, and api/ is a managed function (control: a planted copy is found)"
+public = "The GitHub token stays on the server"
+run = "npm ci --no-audit --no-fund --silent && { test ! -f api/package-lock.json || npm --prefix api ci --no-audit --no-fund --silent; } && node evals/growing.mjs token"
+timeout = 600
+
+[[eval]]
+id = "E217"
+checks = "api/src/growing.ts exports only GET() with no parameters, takes the repo only from the GROWING_REPO app setting (this repo when unset; a malformed value makes no GitHub request and gives 200 unavailable) and reads no query, path, body, header, user or trigger data; the registration is one anonymous GET-only app.http('growing') that calls GET() with nothing; hostile queries, paths, headers and context reach no GitHub request, swap no token and change nothing in the reply (controls: a plain call reaches GitHub; another repo in the setting is asked about)"
+public = "Visitors cannot choose which repository is read"
+run = "npm ci --no-audit --no-fund --silent && node evals/growing.mjs inputs"
+timeout = 300
+
+[[eval]]
+id = "E218"
+checks = "The tab writes text only: no innerHTML or other HTML sink in its source or chunk; hostile names, measures and javascript:/data: links in a reply show as text, run no script, make no element or handler, and every link starts with https://github.com/ (look-alike hosts refused) (controls: the sink matcher finds a planted innerHTML)"
+public = "Results are shown as text, never as markup"
+run = "npm ci --no-audit --no-fund --silent && npm run build && node evals/growing.mjs text"
+timeout = 600
+weight = 2
+
+[[eval]]
+id = "E219"
+checks = "Pages stay static and unchanged: no Astro adapter or output: server, no page rendered on request, no src/pages/api; staticwebapp.config.json sends no page to /api and its navigation fallback excludes /api/*; every page the base commit builds is still in dist/, the homepage within E209's +1.5 KB and every other page within 1% or 64 B gzipped, other files byte-identical except garden/poster.json's \"inputs\" fingerprint (controls: the poster check passes a new fingerprint and flags any other change; the budget flags a page that grew 20%, passes one that grew 10 B)"
+public = "Every page is still a plain static file"
+run = "npm ci --no-audit --no-fund --silent && node evals/growing.mjs pages"
+timeout = 900
+weight = 2
+
+# specs/024-scene-split.md (E240-E243): scene.ts's mount() split into lighting, input, loop and
+# eval-hook modules with no change in behaviour. Static checks only (evals/scene-split.mjs); the
+# garden's behaviour is guarded by the existing evals, unchanged. E238-E239 stay spare for spec 023.
+[[eval]]
+id = "E240"
+checks = "src/garden/scene/ has lighting.ts, input.ts, loop.ts and eval-hooks.ts, each imported by scene.ts; mount() is at most 450 lines (905 before); no file in src/garden/scene/ is over 400 lines; the lights, the pointer handlers, the frame loop and the __garden hooks each live in their module and not in scene.ts (controls: the line counter measures a 4-line snippet; each search finds its piece in the saved scene.ts)"
+public = "The garden's scene code is split into small modules"
+run = "npm ci --no-audit --no-fund --silent && node evals/scene-split.mjs modules"
+timeout = 300
+
+[[eval]]
+id = "E241"
+checks = "No let, const or class in scene.ts or src/garden/scene/ is read, closures included, above the line that declares it (function declarations may be read early) (controls: early.ts's three early reads are caught and nothing else; ordered.ts gives nothing)"
+public = "The scene code reads nothing before it's declared"
+run = "npm ci --no-audit --no-fund --silent && node evals/scene-split.mjs declare-order"
+timeout = 300
+
+[[eval]]
+id = "E242"
+checks = "The projection from the camera's -1..1 space to CSS pixels, ((v.x + 1) / 2) * width, is written at most once in scene.ts and src/garden/scene/ (control: the search counts all 5 copies in the saved scene.ts)"
+public = "The screen-position maths is written once"
+run = "npm ci --no-audit --no-fund --silent && node evals/scene-split.mjs projection"
+timeout = 300
+
+[[eval]]
+id = "E243"
+checks = "Dead code gone: the sun isn't built with a colour, strength or position that applyNight overwrites before the first frame; play.ts has no busy getter; the Stage union is written only in src/garden/plants.ts (PlantIcon.astro imports it) (controls: each is found in its saved copy; the scan finds plants.ts)"
+public = "Unused and duplicate garden code is gone"
+run = "npm ci --no-audit --no-fund --silent && node evals/scene-split.mjs cleanups"
+timeout = 300
+
+# specs/025-spec-002-matches-code.md (E244-E246): spec 002 (the garden island) describes the
+# code as it is. Static checks only (evals/spec-002.mjs); no code changes, so the garden's
+# behaviour is guarded by the existing evals, unchanged.
+[[eval]]
+id = "E244"
+checks = "The code's daylight and sun are upper right and its moonlight is from overhead (DAY_NIGHT.sunAt and the sun's place in src/garden/sky.ts); spec 002 says no sun or light is upper left, says \"Warm sun from the upper right\", places the easter egg's sun \"(upper right\", says \"moonlight from overhead\", and its easter-egg bullet points to spec 004 for the whole-page switch (control: the checker flags the old lines in evals/fixtures/spec-002-before.md)"
+public = "The garden plan puts the sun where the code does"
+run = "node evals/spec-002.mjs light"
+timeout = 60
+
+[[eval]]
+id = "E245"
+checks = "No garden code under src/garden has rain, and spec 002 mentions rain only as dropped, not as reduce-motion still rain (control: the checker flags the old reduce-motion line in evals/fixtures/spec-002-before.md)"
+public = "The garden plan describes no rain"
+run = "node evals/spec-002.mjs rain"
+timeout = 60
+
+[[eval]]
+id = "E246"
+checks = "Spec 002 gives the plant scales exactly once, as \"seed N×, sprout N×, flower N×, tree N×\", equal to the k table plantGeometry scales by in src/garden/plants.ts, and gives the cloche's scale equal to clocheGeometry's k (control: the old 1.7/1.9/1.45/1.25 row in evals/fixtures/spec-002-before.md is flagged)"
+public = "The garden plan gives the plants' real sizes"
+run = "node evals/spec-002.mjs scales"
+timeout = 60
+
+# specs/026-public-repo.md (E247-E256): publish as a fresh public repo whose one commit holds
+# exactly main's tree, behind a scan that fails closed. The real scan with Tim's private lists,
+# and every step on GitHub and Azure, are Tim's gates (G0-G6), not counted here.
+
+[[eval]]
+id = "E247"
+checks = "scripts/publish.mjs stage HEAD makes a repo with one parentless commit on main whose tree is HEAD's exact tree, author and committer the GitHub noreply identity, the fixed message, a clean working tree (control: it refuses an existing directory)"
+public = "The public repo starts as one commit of the exact site"
+run = "node evals/publish.mjs stage"
+timeout = 120
+
+[[eval]]
+id = "E248"
+checks = "The publish scan stops on a planted secret, a private term in a file, a path or the commit message, a personal address, NOTES.md, CLAUDE.local.md, .env, tfstate, an unlisted GIF, a bad asset row, a non-noreply author or committer and a second commit, never printing the term or secret (control: a clean fixture prints CLEAN)"
+public = "The publish scan stops every planted leak"
+run = "node evals/publish.mjs scan-catches"
+timeout = 300
+
+[[eval]]
+id = "E249"
+checks = "The publish scan fails closed: a missing, empty or broken terms list, no default lists, gitleaks or trufflehog missing, erroring or showing no sign of scanning, an untracked or edited file, no repo, no directory or a --skip flag all give no CLEAN, each for its own stated reason (control: a clean fixture prints CLEAN)"
+public = "The publish scan fails closed when it can't check"
+run = "node evals/publish.mjs scan-closed"
+timeout = 300
+
+[[eval]]
+id = "E250"
+checks = "Today's tree, staged, scans CLEAN with a stand-in terms list, and the CLEAN line names its tree; every tracked media file has a row with a source in scripts/publish-assets.tsv and every row a file; a failing run shows a path that holds a private term as file N (controls: a term planted in README is caught; public/og.png is among the media)"
+public = "The site's own files pass the publish scan"
+run = "node evals/publish.mjs main-tree"
+timeout = 300
+
+[[eval]]
+id = "E251"
+checks = ".github/rulesets/protect-main.json is the protect-main ruleset ready to post: active, default branch only, no bypass, deletion, force-push, PR and status-check rules, the checks exactly checks.yml's six shards, no old-repo ids (control: 5 of 6 checks is flagged)"
+public = "The main-branch rules are kept as a file"
+run = "node evals/publish.mjs ruleset"
+timeout = 60
+
+[[eval]]
+id = "E252"
+checks = "README.md has a '## History' section saying the public history starts at the first public commit, the earlier history stays private, and older specs' issue and PR numbers refer to it"
+public = "The README says where the older history is"
+run = "node evals/publish.mjs readme"
+timeout = 60
+
+[[eval]]
+id = "E253"
+checks = "Open issues are triaged before any move, with no network call: the triage sheet lists every issue scanned, held ones without their text; the plan carries only kept issues (rewrites for held ones, merged issues folded in, labels from the tidy set) and refuses 11 bad sheets (missing or unknown decisions, merges into closed issues, stray labels, held issues kept as is, rewrites with a term, bad reasons)"
+public = "Open issues are triaged before any are moved"
+run = "node evals/publish.mjs issues"
+timeout = 120
+
+[[eval]]
+id = "E254"
+checks = "Every scan check matters: for each of history, identity, term, email, path, asset, suppress (scanner skip markers and ignore files) and person, its plant is caught and gets through only when that check is removed; the token is reported by gitleaks, trufflehog and the tokens check, still caught with any one removed, and gets through only with all three removed; the person check has its own plant, a relation after a possessive; with every plant at once all 11 checks report (control: the clean fixture is clean)"
+public = "Each check in the publish scan is shown to matter"
+run = "node evals/publish.mjs checks-matter"
+timeout = 300
+
+[[eval]]
+id = "E255"
+checks = "publish push re-scans the candidate, pushes only when it is CLEAN and its tree is the --expect tree, then clones the remote back and verifies one ref, that tree and a clean re-scan; no --expect, a wrong tree, a planted term or a missing list leave the remote empty; verify fails a remote with another tree or an extra branch (control: a clean push is VERIFIED)"
+public = "The push re-checks the files and verifies GitHub's copy"
+run = "node evals/publish.mjs push"
+timeout = 300
+
+[[eval]]
+id = "E256"
+checks = "Eight real-format secrets (GitHub classic and fine-grained tokens, an AWS key pair, a private key, Slack, Stripe live, Google API and Azure storage keys) are each caught by at least two of gitleaks, trufflehog and the tokens check, on the command line too, and never printed; a token in the commit message is caught; a token with skip markers or listed in ignore files still fails (control: the clean fixture is clean)"
+public = "Eight kinds of real secret are each caught twice over"
+run = "node evals/publish.mjs secrets"
+timeout = 300
+
+# E257-E258: the person check, one rule in evals/lib/people.mjs, on every tracked file and on
+# every candidate for the public repo. E254 holds the check's plant.
+
+[[eval]]
+id = "E257"
+checks = "No tracked file or path names a relation after a possessive (my, our, his, her, their, a name or the owner with 's) or lists relation words side by side, by the one rule in evals/lib/people.mjs; hits print as path:line, never the words, and a file whose path trips the rule as file N (controls: every possessive with every relation word and every neighbouring pair is caught; a relation word alone, a thing's and code words pass; three places planted in a throwaway repo are found, the planted path shown as file N; this repo's folders were read)"
+public = "Every file in the repo passes the person check"
+run = "node evals/people.mjs tree"
+timeout = 60
+
+[[eval]]
+id = "E258"
+checks = "The publish scan's person check refuses a candidate with such a line in a file, a dot-folder, a path or the commit message, names only the place, is the one check that catches it, reports every possessive with every relation word and no harmless line, and finds nothing in today's tree, staged (controls: the clean fixture is clean; a line added to the staged README is reported at its line)"
+public = "The publish scan stops a file that fails its person check"
+run = "node evals/publish.mjs person"
+timeout = 300
+
+# E259, E261 and E262: no tracked file spells a private repo's path, a failing E250 hides paths
+# by every list the machine has, and no tracked file holds a home-folder path to the tooling's
+# checkout or a branch preview hostname.
+
+[[eval]]
+id = "E259"
+checks = "No tracked file or path spells the private repo's GitHub path (owner, then name, with only separators between), and evals/seedling.mjs (E12) searches built pages with the link pattern from evals/lib/private-repo.mjs, built from parts; hits print as path:line (controls: nine spellings are caught and five near misses are not; three places planted in a throwaway repo are found and an untracked file is not read; the same walk finds this repo's own path; this repo's folders were read; the link pattern catches a link to the repo and not this repo's)"
+public = "No file spells out a private repo's address"
+run = "node evals/wording.mjs repo-path"
+timeout = 60
+
+[[eval]]
+id = "E261"
+checks = "When E250 (main-tree) fails, it never prints a path that holds a term from the machine's own lists: run as a child on a throwaway repo with a planted media file and a planted listed path, with stand-in lists where the machine's would be (only the first default list, only the second, both), its output holds the stand-in term nowhere, shows the file as file N in the scan's line and in the asset rows, and the listed path as a path that can't be shown (controls: every planted failure is reported; a plain-named file is still named; with no list the path is printed, so a shown path can be seen)"
+public = "A failed publish check never shows a private path"
+run = "node evals/publish.mjs masks"
+timeout = 300
+
+[[eval]]
+id = "E262"
+checks = "No tracked file holds a home-folder path to the tooling's checkout or a branch preview hostname; hits print as path:line (controls: five home paths and two hostnames built from parts are caught, five harmless paths and three harmless hosts are not; two places planted in a throwaway repo are found and an untracked file is not read; this repo's folders were read)"
+public = "No file holds a local tooling path or a preview address"
+run = "node evals/wording.mjs stale"
+timeout = 60

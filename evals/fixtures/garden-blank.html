@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- Control for E8: a "garden" that is only sky (a vertical gradient). The draw check must reject it. -->
+<html lang="en"><head><meta charset="utf-8"><title>blank garden</title></head>
+<body style="margin:0">
+<div id="garden" data-state="loading"><canvas width="800" height="500"></canvas></div>
+<script>
+  const c = document.querySelector("canvas"), x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 0, c.height);
+  g.addColorStop(0, "#9fd3f0"); g.addColorStop(1, "#fff6e6");
+  x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+  document.getElementById("garden").dataset.state = "ready";
+</script>
+</body></html>

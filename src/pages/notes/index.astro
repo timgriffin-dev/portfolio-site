@@ -1,0 +1,59 @@
+---
+// Every note (spec 015): by date, newest first, then by tag (A to Z). One page, no JavaScript;
+// tags link here as /notes/#tag-<tag>.
+import Base from "../../layouts/Base.astro";
+import { fmtDate as fmt, garden, plantOf } from "../../lib/plants";
+
+const { plants, notes } = await garden();
+const tags = [...new Set(notes.flatMap((n) => n.data.tags ?? []))].sort((a, b) => a.localeCompare(b));
+const tagged = (t: string) =>
+  notes.filter((n) => n.data.tags?.includes(t)).sort((a, b) => a.data.title.localeCompare(b.data.title));
+---
+
+<Base title="Notes" description="Every note in the garden, by date and by tag.">
+  <h1>Notes</h1>
+  <p class="meta">{notes.length} {notes.length === 1 ? "note" : "notes"} in {plants.length} {plants.length === 1 ? "plant" : "plants"}. <a href="/#notes-heading">Back to the garden</a></p>
+
+  <section id="by-date" aria-labelledby="by-date-heading">
+    <h2 id="by-date-heading">By date</h2>
+    <ol class="plant-notes">
+      {
+        notes.map((note) => {
+          const plant = plantOf(plants, note);
+          return (
+            <li>
+              <a href={`/notes/${note.id}/`}>{note.data.title}</a>
+              <p class="entry-meta">
+                <time datetime={note.data.date.toISOString()}>{fmt(note.data.date)}</time>
+                <span>in <a href={`/plants/${plant.id}/`}>{plant.data.title}</a></span>
+                {(note.data.tags ?? []).map((t) => <a class="tag" href={`/notes/#tag-${t}`}>#{t}</a>)}
+              </p>
+            </li>
+          );
+        })
+      }
+    </ol>
+  </section>
+
+  <section id="by-tag" aria-labelledby="by-tag-heading">
+    <h2 id="by-tag-heading">By tag</h2>
+    {
+      tags.map((t) => (
+        <>
+          <h3 id={`tag-${t}`}>#{t}</h3>
+          <ul class="tag-notes">
+            {tagged(t).map((note) => (
+              <li><a href={`/notes/${note.id}/`}>{note.data.title}</a></li>
+            ))}
+          </ul>
+        </>
+      ))
+    }
+  </section>
+</Base>
+
+<style>
+  h3 { font-family: "Jost", system-ui, sans-serif; font-weight: 400; font-size: 1.05rem; margin: 1.6rem 0 0.4rem; scroll-margin-top: 1rem; }
+  .tag-notes { margin: 0; padding-left: 1.2rem; }
+  .tag-notes li { margin: 0.2rem 0; }
+</style>

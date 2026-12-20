@@ -1,0 +1,44 @@
+---
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import RepoPills from "../../components/RepoPills.astro";
+import { fmtDate as fmt, garden, plantOf } from "../../lib/plants";
+
+export async function getStaticPaths() {
+  const { notes } = await garden();
+  return notes.map((note) => ({ params: { slug: note.id }, props: { note } }));
+}
+
+const { note } = Astro.props;
+const { Content } = await render(note);
+const plant = plantOf((await garden()).plants, note);
+// The code behind the note (spec 005): `repos`, or the single `repo`.
+const repos = note.data.repos ?? (note.data.repo ? [note.data.repo] : []);
+const tags = note.data.tags ?? [];
+---
+
+<Base title={note.data.title} description={note.data.description} type="article">
+  <article class="note">
+    <header>
+      <h1>{note.data.title}</h1>
+      <p class="meta">
+        <span class={`stage stage-${note.data.stage}`}>{note.data.stage}</span>
+        Planted <time datetime={note.data.date.toISOString()}>{fmt(note.data.date)}</time>
+        {
+          note.data.updated && (
+            <>
+              · Updated <time datetime={note.data.updated.toISOString()}>{fmt(note.data.updated)}</time>
+            </>
+          )
+        }
+      </p>
+      <!-- Spec 015: the plant (project or topic) this note belongs to, and its tags. -->
+      <p class="note-plant">
+        Part of <a href={`/plants/${plant.id}/`}>{plant.data.title}</a>
+        {tags.length > 0 && <span class="tags">{tags.map((t) => <a class="tag" href={`/notes/#tag-${t}`}>#{t}</a>)}</span>}
+      </p>
+      <RepoPills repos={repos} />
+    </header>
+    <Content />
+  </article>
+</Base>

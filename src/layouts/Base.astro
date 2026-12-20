@@ -1,0 +1,73 @@
+---
+import "../styles/global.css";
+// Jost, the site's display typeface (specs 003 and 004): self-hosted, Latin only, about 10 KB per
+// weight, and only downloaded where a page uses it.
+import "@fontsource/jost/latin-300.css";
+import "@fontsource/jost/latin-400.css";
+import IslandMark from "../components/IslandMark.astro";
+import SocialLinks from "../components/SocialLinks.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+  type?: "website" | "article";
+  // The homepage: its name is in the garden's sky (spec 003), so no site bar with the name again.
+  home?: boolean;
+}
+
+const SITE_NAME = "Tim Griffin";
+const DEFAULT_DESCRIPTION = "Software engineer. Sharing what I've built and learned.";
+const { title, description = DEFAULT_DESCRIPTION, type = "website", home = false } = Astro.props;
+const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} - Software Engineer`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+// One link card for every page (spec 009), made by scripts/site-icons.mjs.
+const OG_IMAGE = new URL("/og.png", Astro.site).href;
+const OG_ALT = "A small floating island with a tree, next to the name Tim Griffin and the line \"Software engineer · have a wander\"";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <!-- The island (spec 009): an SVG icon with its own night colours, an .ico for the rest. -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content={type} />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:title" content={title ?? `${SITE_NAME} - Software Engineer`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={OG_IMAGE} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={OG_ALT} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={OG_IMAGE} />
+    <meta name="twitter:image:alt" content={OG_ALT} />
+    <meta name="twitter:title" content={title ?? `${SITE_NAME} - Software Engineer`} />
+    <meta name="twitter:description" content={description} />
+    <slot name="head" />
+  </head>
+  <body>
+    {
+      !home && (
+        <header class="site-header">
+          <IslandMark />
+          <SocialLinks />
+        </header>
+      )
+    }
+    <main>
+      <slot />
+    </main>
+    <footer class="site-footer">© {new Date().getFullYear()} Tim Griffin</footer>
+  </body>
+</html>

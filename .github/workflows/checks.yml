@@ -1,0 +1,104 @@
+# Runs the site's checks on GitHub's machines and posts each result on the commit it checked
+# (spec 022). The homepage's Growing tab reads those results back.
+# - The command is `npm run checks`, the same one anyone can run from a clone (README, "Check it
+#   yourself"). --ci leaves out the timing checks, which need a quiet machine.
+# - The token can read the repo and write check runs, nothing else. No stored secret is used, and
+#   a fork's pull request gets a read-only token from GitHub, so its code can post nothing.
+# - Run by hand with `baseline` to record a spec's checks failing before its work exists.
+name: checks
+run-name: ${{ inputs.baseline && format('checks (failing first) on {0}', inputs.ref || github.ref_name) || format('checks on {0}', github.event.pull_request.head.ref || inputs.ref || github.ref_name) }}
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit, branch or tag to check (default: the branch this runs from)"
+        type: string
+        default: ""
+      only:
+        description: "Check IDs to run, separated by spaces (default: every check)"
+        type: string
+        default: ""
+      baseline:
+        description: "Failing first: succeed only if every check fails"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}-${{ inputs.only }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: checks (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Six machines, each taking every sixth check. A hand-picked list (only) is small: one machine.
+        shard: ${{ fromJSON(inputs.only && '["1/1"]' || '["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]') }}
+    steps:
+      # The exact commit: a pull request's own head, not GitHub's merge of it. Full history, so
+      # checks that compare with main can find it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Check out the commit to check
+        if: inputs.ref != ''
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          # Keep this workflow's runner: an older commit (a spec's failing-first run) may have none.
+          mkdir -p "$RUNNER_TEMP/runner/scripts" "$RUNNER_TEMP/runner/api/src"
+          cp scripts/checks.mjs "$RUNNER_TEMP/runner/scripts/"
+          cp api/src/contract.ts api/src/public-names.json "$RUNNER_TEMP/runner/api/src/"
+          echo '{ "type": "module" }' > "$RUNNER_TEMP/runner/package.json"
+          sha="$(git rev-parse --verify --quiet "$REF^{commit}" || git rev-parse --verify --quiet "origin/$REF^{commit}")"
+          git checkout --quiet --detach "$sha"
+      - id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/chrome-for-testing
+          key: chrome-${{ runner.os }}-${{ hashFiles('evals/chrome-version.txt') }}
+      - run: npm run setup:chrome
+      # The pinned secret scanners the publish scan needs (spec 026), checked against their digests.
+      - name: Install the secret scanners
+        run: if [ -f scripts/setup-scan-tools.sh ]; then bash scripts/setup-scan-tools.sh; fi
+      - name: Run the checks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECKS_SHA: ${{ steps.commit.outputs.sha }}
+          ONLY: ${{ inputs.only }}
+          BASELINE: ${{ inputs.baseline }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          args=()
+          if [ -n "$ONLY" ]; then
+            [[ "$ONLY" =~ ^[E0-9\ ]+$ ]] || { echo "only: check IDs separated by spaces, such as E200 E201"; exit 2; }
+            read -r -a ids <<< "$ONLY"
+            args+=(--only "${ids[@]}")
+          else
+            args+=(--shard "$SHARD")
+          fi
+          if [ "$BASELINE" = "true" ]; then args+=(--baseline); fi
+          if [ -f scripts/checks.mjs ]; then
+            npm run checks -- --ci "${args[@]}" --post --log
+          else
+            node "$RUNNER_TEMP/runner/scripts/checks.mjs" --ci "${args[@]}" --post --log
+          fi
