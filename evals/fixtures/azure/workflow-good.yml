@@ -1,5 +1,5 @@
 # Control fixture for evals/azure.mjs (spec 023): a deploy workflow that passes the
-# workflow lint. The real one lives in .github/workflows/.
+# workflow lint, with the Azure sign-in IDs read from secrets (spec 027). The real one lives in .github/workflows/.
 name: Azure Static Web Apps
 
 on:
@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   deploy:
-    # Skips until the repo variables exist, and never runs for fork PRs (GitHub gives them no OIDC token).
-    if: vars.AZURE_CLIENT_ID != '' && (github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository))
+    # Skips until vars.SWA_NAME is set (a job-level if can't read secrets), and never runs for fork PRs (GitHub gives them no OIDC token).
+    if: vars.SWA_NAME != '' && (github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,9 +37,9 @@ jobs:
       - run: npm run build
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - id: token
         run: |
           token="$(az staticwebapp secrets list --name "${{ vars.SWA_NAME }}" --resource-group "${{ vars.SWA_RESOURCE_GROUP }}" --query properties.apiKey -o tsv)"
@@ -58,7 +58,7 @@ jobs:
           skip_app_build: true
 
   close:
-    if: vars.AZURE_CLIENT_ID != '' && github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: vars.SWA_NAME != '' && github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: preview
     permissions:
@@ -67,9 +67,9 @@ jobs:
     steps:
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - id: token
         run: |
           token="$(az staticwebapp secrets list --name "${{ vars.SWA_NAME }}" --resource-group "${{ vars.SWA_RESOURCE_GROUP }}" --query properties.apiKey -o tsv)"
