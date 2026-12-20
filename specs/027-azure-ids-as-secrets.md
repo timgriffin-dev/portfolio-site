@@ -52,7 +52,7 @@ This is the new repo's first item, and its merged PR is what proves deploys work
 | G1 (lead) | The preview deploy signs in with secrets and its log hides the IDs | On the build PR: the Azure Static Web Apps run's `deploy` job succeeded and posted a preview URL (E231 in `evals/live.toml`); then, reading each value from the archive's variable into a shell variable without echoing it, `gh run view <run> -R timgriffin-dev/portfolio-site --log \| grep -cF "$v"` for each of the three | All three counts are 0, and the `azure/login` step's log shows `***` where the IDs were. Only counts are printed | not counted: needs the PR's live run |
 | G2 (lead) | Production deploys from the new repo | After the merge (lead's merge gate): the push run on `main`; `gh variable list -R timgriffin-dev/portfolio-site` | E230 passes (main's push deployed and the hostname serves the local build); the push run's log passes G1's count check; closing the PR removed its preview (E231); no `AZURE_*` variable is listed | not counted: after the merge |
 
-**Baseline run:** harness runner, `--baseline` on this branch, 2026-12-20: E224 and E263 fail as recorded above; E236 and E264 pass as guards.
+**Baseline run:** harness runner, `--baseline --only E224 E263` at 085a066 on `spec/1-azure-ids-as-secrets`, 2026-12-20: "0 of 2 passed, every eval fails before the work", each failing as recorded above. The same commit, run normally: E236, E264, E228 and E200 pass.
 
 Every counted eval was also shown passing against a throwaway prototype of the work (the workflow, README, outputs and main.tf changed as in Scope, in a scratch worktree), with E236 run there on a branch that changes hosting files, so the evals are satisfiable as written. The prototype was then removed.
 
