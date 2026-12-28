@@ -1,10 +1,10 @@
 # 027: Deploy reads the Azure sign-in IDs from secrets, so public logs hide them
 
-**Status:** draft, waiting for Tim's approval (through lead)
-**Progress:** 0 of 2 phases done
-**Risk** (proposed; Tim sets both on approval):
-- How bad if it's wrong? **medium** (proposed): a broken workflow stops every deploy from the new public repo until it's fixed (the live site keeps serving its last deploy), and a leak would put the three IDs in public logs. The IDs aren't credentials (OIDC trusts only this repo's two environments), so a leak exposes account details, not access.
-- How likely are the evals to miss a mistake? **low** (proposed): E224 reads the workflow itself and catches 17 planted mistakes, and the real proof is cheap and certain: this item's own PR runs a preview deploy with the secrets, and lead checks that run's log for the three values (G1) before the merge deploys production (G2).
+**Status:** approved by Tim on 2026-12-28 ("approve portfolio-site #1 impact medium miss low")
+**Progress:** 1 of 2 phases done
+**Risk** (set by Tim on approval, 2026-12-28):
+- How bad if it's wrong? **medium**: a broken workflow stops every deploy from the new public repo until it's fixed (the live site keeps serving its last deploy), and a leak would put the three IDs in public logs. The IDs aren't credentials (OIDC trusts only this repo's two environments), so a leak exposes account details, not access.
+- How likely are the evals to miss a mistake? **low**: E224 reads the workflow itself and catches 17 planted mistakes, and the real proof is cheap and certain: this item's own PR runs a preview deploy with the secrets, and lead checks that run's log for the three values (G1) before the merge deploys production (G2).
 
 ## Goal
 

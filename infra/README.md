@@ -2,7 +2,7 @@
 
 The site is served by **Azure Static Web Apps** on the Free plan. Everything in
 Azure is described in Terraform here, and GitHub Actions deploys it with no
-stored secrets. Spec: [`specs/023-azure-hosting.md`](../specs/023-azure-hosting.md).
+stored credentials (the three sign-in IDs are secrets only so the logs mask them). Spec: [`specs/023-azure-hosting.md`](../specs/023-azure-hosting.md).
 Cloudflare stays the registrar and DNS host; its records are edited by hand.
 
 | Folder | What it holds | State |
@@ -95,13 +95,16 @@ Run from the repo root on a laptop. Read every `plan` before you type `yes`.
    terraform -chdir=infra output
    ```
 
-5. Point GitHub at them. These are **variables**, not secrets: none of them grants access alone.
+5. Point GitHub at them. The three IDs are secrets so GitHub masks them in the public logs,
+   though none of them grants access alone. The `SWA_*` values are variables: the jobs' `if`
+   needs one, and none of them is private. Each ID is piped in, so it never sits in the command
+   line or the shell history.
 
    ```bash
    R=timgriffin-dev/portfolio-site
-   gh variable set AZURE_CLIENT_ID       -R $R --body "$(terraform -chdir=infra output -raw client_id)"
-   gh variable set AZURE_TENANT_ID       -R $R --body "$(terraform -chdir=infra output -raw tenant_id)"
-   gh variable set AZURE_SUBSCRIPTION_ID -R $R --body "$(terraform -chdir=infra output -raw subscription_id)"
+   terraform -chdir=infra output -raw client_id       | gh secret set AZURE_CLIENT_ID       -R $R
+   terraform -chdir=infra output -raw tenant_id       | gh secret set AZURE_TENANT_ID       -R $R
+   terraform -chdir=infra output -raw subscription_id | gh secret set AZURE_SUBSCRIPTION_ID -R $R
    gh variable set SWA_NAME              -R $R --body "$(terraform -chdir=infra output -raw static_web_app_name)"
    gh variable set SWA_RESOURCE_GROUP    -R $R --body "$(terraform -chdir=infra output -raw resource_group_name)"
    gh variable set SWA_HOSTNAME          -R $R --body "$(terraform -chdir=infra output -raw default_hostname)"
