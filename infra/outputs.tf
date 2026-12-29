@@ -19,17 +19,17 @@ output "resource_group_name" {
 }
 
 output "client_id" {
-  description = "Repo variable AZURE_CLIENT_ID: the deploy identity (not a secret)."
+  description = "Repo secret AZURE_CLIENT_ID: the deploy identity, stored as a secret so logs mask it (it grants no access alone)."
   value       = azurerm_user_assigned_identity.deploy.client_id
 }
 
 output "tenant_id" {
-  description = "Repo variable AZURE_TENANT_ID."
+  description = "Repo secret AZURE_TENANT_ID: stored as a secret so logs mask it (it grants no access alone)."
   value       = data.azurerm_client_config.current.tenant_id
 }
 
 output "subscription_id" {
-  description = "Repo variable AZURE_SUBSCRIPTION_ID."
+  description = "Repo secret AZURE_SUBSCRIPTION_ID: stored as a secret so logs mask it (it grants no access alone)."
   value       = data.azurerm_client_config.current.subscription_id
 }
 

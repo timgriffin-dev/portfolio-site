@@ -1198,8 +1198,8 @@ timeout = 300
 
 [[eval]]
 id = "E224"
-checks = "Workflow lint: no stored secrets but GITHUB_TOKEN, no creds or client secrets, OIDC login from repo variables with id-token: write, deploy token fetched by az and masked, actions pinned to commits, fork guard, Azure jobs in an environment, no pull_request_target; deploys main, previews PRs and closes them (controls: a good fixture passes, 10 planted mistakes caught)"
-public = "The deploy job stores no secrets and pins its actions"
+checks = "Workflow lint: no stored secrets but GITHUB_TOKEN and the three Azure sign-in IDs (spec 027), each ID read from its own secret by azure/login and nowhere else, no vars.AZURE_*, no creds or client secrets, OIDC login with id-token: write, Azure jobs skip while vars.SWA_NAME is unset and never read a secret in their if, deploy token fetched by az and masked, actions pinned to commits, fork guard, Azure jobs in an environment, no pull_request_target; deploys main, previews PRs and closes them (controls: a good fixture passes, 17 planted mistakes caught)"
+public = "The deploy keeps its sign-in IDs secret and pins its actions"
 run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs workflow"
 timeout = 300
 
@@ -1567,4 +1567,21 @@ id = "E262"
 checks = "No tracked file holds a home-folder path to the tooling's checkout or a branch preview hostname; hits print as path:line (controls: five home paths and two hostnames built from parts are caught, five harmless paths and three harmless hosts are not; two places planted in a throwaway repo are found and an untracked file is not read; this repo's folders were read)"
 public = "No file holds a local tooling path or a preview address"
 run = "node evals/wording.mjs stale"
+timeout = 60
+
+# specs/027-azure-ids-as-secrets.md (E263-E264; E224 rewritten; E236's guard lets this spec change
+# E224, its fixture and three regions of evals/azure.mjs until the spec is on main): the deploy reads
+# the three Azure sign-in IDs from secrets so the public Actions logs mask them.
+[[eval]]
+id = "E263"
+checks = "infra/README.md pipes each sign-in ID from terraform output into gh secret set, keeps SWA_* as repo variables and says the secrets are there so logs mask the IDs; infra/outputs.tf calls the three IDs repo secrets; the deploy workflow's header says so too; nothing in infra/ or the workflow still says there are no stored secrets (controls: a good sample passes, the old wording fails on all 9 rules, one wrong secret name is caught alone)"
+public = "The hosting notes say the sign-in IDs are kept secret"
+run = "node evals/azure-ids.mjs docs"
+timeout = 60
+
+[[eval]]
+id = "E264"
+checks = "Guard: no tracked text file holds an ID-shaped value (a GUID, which every Azure ID is); hits print as path:line, never the value (controls: a planted GUID built from parts is found at its line, a line with none isn't, >= 100 tracked text files read)"
+public = "No file in the site holds a cloud account ID"
+run = "node evals/azure-ids.mjs no-ids"
 timeout = 60

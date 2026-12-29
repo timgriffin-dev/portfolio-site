@@ -213,17 +213,23 @@ function checkBudget(main, boot) {
 const HOSTING = ["infra/", ".github/workflows/azure-static-web-apps.yml"];
 const SHA_PIN = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
 function checkWorkflow(text, name) {
+  // The three Azure sign-in IDs are stored secrets (spec 027), so GitHub masks them in the public
+  // Actions logs. They are the only stored secrets besides GITHUB_TOKEN, and only azure/login reads them.
+  const SIGN_IN = { "client-id": "AZURE_CLIENT_ID", "tenant-id": "AZURE_TENANT_ID", "subscription-id": "AZURE_SUBSCRIPTION_ID" };
   const out = [];
   let wf;
   try { wf = YAML.parse(text); } catch (e) { return [`${name}: not YAML (${e.message})`]; }
+  const allowed = new Set(["GITHUB_TOKEN", ...Object.values(SIGN_IN)]);
   for (const m of text.matchAll(/secrets(?:\.([A-Za-z_]\w*)|\[)/g))
-    if (m[1] !== "GITHUB_TOKEN") out.push(`${name}: uses stored secret ${m[0]}`);
+    if (!allowed.has(m[1])) out.push(`${name}: uses stored secret ${m[0]}`);
   for (const k of ["creds", "client-secret", "client_secret", "AZURE_CREDENTIALS", "ARM_CLIENT_SECRET", "ARM_ACCESS_KEY", "password"])
     if (new RegExp(`(^|[^\\w-])${k}\\s*:`, "im").test(text)) out.push(`${name}: has a ${k} key`);
+  if (/vars\.AZURE_/.test(text)) out.push(`${name}: reads an Azure sign-in ID from a repo variable (logs print variables in plain text)`);
   const on = wf?.on ?? wf?.true ?? {};
   if (on.pull_request_target !== undefined) out.push(`${name}: pull_request_target runs fork code with this repo's identity`);
   if (/permissions:\s*write-all/.test(text)) out.push(`${name}: permissions write-all`);
   if (!wf?.permissions) out.push(`${name}: no top-level permissions`);
+  let loginUses = 0;
   for (const [jid, job] of Object.entries(wf?.jobs ?? {})) {
     const steps = job.steps ?? [];
     for (const s of steps)
@@ -234,9 +240,15 @@ function checkWorkflow(text, name) {
       if (job.permissions?.["id-token"] !== "write") out.push(`${name}/${jid}: azure/login without id-token: write`);
       if (!job.environment) out.push(`${name}/${jid}: signs in to Azure outside a GitHub environment (the identity trusts environments only)`);
       for (const l of logins)
-        for (const k of ["client-id", "tenant-id", "subscription-id"])
-          if (!/^\$\{\{\s*vars\.\w+\s*\}\}$/.test(String(l.with?.[k] ?? ""))) out.push(`${name}/${jid}: azure/login ${k} is not a repo variable`);
-      if (on.pull_request !== undefined && !/head\.repo\.full_name\s*==\s*github\.repository/.test(String(job.if ?? "")))
+        for (const [k, s] of Object.entries(SIGN_IN)) {
+          if (new RegExp(`^\\$\\{\\{\\s*secrets\\.${s}\\s*\\}\\}$`).test(String(l.with?.[k] ?? ""))) loginUses++;
+          else out.push(`${name}/${jid}: azure/login ${k} is not the secret ${s}`);
+        }
+      const cond = String(job.if ?? "");
+      // A job-level if can't read secrets, so the job skips on a repo variable it uses itself.
+      if (!/vars\.SWA_NAME\s*!=\s*''/.test(cond)) out.push(`${name}/${jid}: doesn't skip while vars.SWA_NAME is unset`);
+      if (/secrets\./.test(cond)) out.push(`${name}/${jid}: the job's if reads a secret (GitHub can't, at job level)`);
+      if (on.pull_request !== undefined && !/head\.repo\.full_name\s*==\s*github\.repository/.test(cond))
         out.push(`${name}/${jid}: no fork guard on a job that signs in to Azure`);
     }
     for (const d of steps.filter((s) => /^azure\/static-web-apps-deploy@/i.test(s.uses ?? ""))) {
@@ -249,6 +261,9 @@ function checkWorkflow(text, name) {
       if (!logins.length) out.push(`${name}/${jid}: deploys without azure/login`);
     }
   }
+  // Every use of a sign-in secret is one of azure/login's own inputs: none in env, run, if or comments.
+  const uses = [...text.matchAll(/secrets\.(AZURE_CLIENT_ID|AZURE_TENANT_ID|AZURE_SUBSCRIPTION_ID)\b/g)].length;
+  if (uses !== loginUses) out.push(`${name}: a sign-in secret is used outside azure/login's inputs (${uses} uses, ${loginUses} in azure/login)`);
   return out;
 }
 function deployInfo(wf) {
@@ -549,15 +564,22 @@ const parts = {
     if (g.length) fail(`control: the good fixture fails: ${g.join("; ")}`);
     const muts = [
       ["stored deploy token", good.replace("${{ steps.token.outputs.token }}", "${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}")],
-      ["creds JSON", good.replace("client-id: ${{ vars.AZURE_CLIENT_ID }}", "creds: ${{ vars.AZURE_CREDENTIALS }}")],
-      ["client secret", good.replace("tenant-id: ${{ vars.AZURE_TENANT_ID }}", "tenant-id: ${{ vars.AZURE_TENANT_ID }}\n          client-secret: ${{ vars.X }}")],
+      ["creds JSON", good.replace("client-id: ${{ secrets.AZURE_CLIENT_ID }}", "creds: ${{ secrets.AZURE_CREDENTIALS }}")],
+      ["client secret", good.replace("tenant-id: ${{ secrets.AZURE_TENANT_ID }}", "tenant-id: ${{ secrets.AZURE_TENANT_ID }}\n          client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}")],
       ["unpinned action", good.replace("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v7")],
       ["pull_request_target", good.replace("  pull_request:\n", "  pull_request_target:\n")],
       ["no id-token", good.replace("      id-token: write\n      pull-requests: write", "      pull-requests: write")],
       ["unmasked token", good.replace('          echo "::add-mask::${token}"\n', "")],
       ["no environment", good.replace("    environment: preview\n", "")],
       ["no fork guard", good.replace(" && github.event.pull_request.head.repo.full_name == github.repository)", ")")],
-      ["secret in client-id", good.replace("${{ vars.AZURE_CLIENT_ID }}", "${{ secrets.AZURE_CLIENT_ID }}")],
+      ["repo variable in client-id", good.replace("${{ secrets.AZURE_CLIENT_ID }}", "${{ vars.AZURE_CLIENT_ID }}")],
+      ["swapped sign-in secrets", good.replace("client-id: ${{ secrets.AZURE_CLIENT_ID }}", "client-id: ${{ secrets.AZURE_TENANT_ID }}")],
+      ["another stored secret as an ID", good.replace("${{ secrets.AZURE_SUBSCRIPTION_ID }}", "${{ secrets.AZURE_SUB }}")],
+      ["indexed secret", good.replace("${{ secrets.AZURE_CLIENT_ID }}", "${{ secrets['AZURE_CLIENT_ID'] }}")],
+      ["sign-in secret in a step's env", good.replace("      - id: token\n", "      - id: token\n        env:\n          ID: ${{ secrets.AZURE_CLIENT_ID }}\n")],
+      ["skip on the old variable", good.replace("if: vars.SWA_NAME != ''", "if: vars.AZURE_CLIENT_ID != ''")],
+      ["skip on a secret", good.replace("if: vars.SWA_NAME != ''", "if: secrets.AZURE_CLIENT_ID != ''")],
+      ["no skip", good.replace("if: vars.SWA_NAME != '' && ", "if: ")],
     ];
     for (const [label, t] of muts) {
       if (t === good) { fail(`control: mutation '${label}' changed nothing`); continue; }
@@ -700,8 +722,37 @@ const parts = {
     const ctlBase = '[[eval]]\nid = "E1"\nrun = "a"\n\n[[eval]]\nid = "E2"\nrun = "b"\n';
     if (missing(ctlBase, ctlBase + '\n[[eval]]\nid = "E3"\nrun = "c"\n').length) fail("control: an added eval counted as a change");
     if (missing(ctlBase, ctlBase.replace('run = "b"', 'run = "b2"')).length !== 1) fail("control: a changed run line was missed");
+    // Deliberate changes: a spec may change the evals and eval files it lists here on purpose. An entry
+    // counts only while its spec is on this branch and not yet in the merge-base, so once the spec merges
+    // it allows nothing. In a file with regions, only those top-level functions or modes may differ.
+    const DELIBERATE = [{
+      spec: "specs/027-azure-ids-as-secrets.md",
+      evals: ["E224"],
+      files: ["evals/fixtures/azure/workflow-good.yml"],
+      regions: { "evals/azure.mjs": ["function checkWorkflow(", "  workflow() {", "  untouched() {"] },
+    }];
+    const cut = (text, starts) => {
+      for (const s of starts) {
+        const i = text.indexOf(`\n${s}`);
+        const end = s.startsWith("function") ? "\n}\n" : "\n  },\n";
+        const j = i < 0 ? -1 : text.indexOf(end, i + 1);
+        if (j >= 0) text = text.slice(0, i) + `\n<${s.trim()}>` + text.slice(j + end.length - 1);
+      }
+      return text;
+    };
+    const has = (ref) => run("git", ["-C", REPO, "cat-file", "-e", ref]).status === 0;
+    const activeAt = (base, onBase, onHead) => DELIBERATE.filter((d) => onHead(d.spec) && !onBase(`${base}:${d.spec}`));
+    const me = readFileSync(join(ROOT, "evals", "azure.mjs"), "utf8");
+    const R = DELIBERATE[0].regions["evals/azure.mjs"];
+    if (cut(me, R) !== cut(me.replace("function checkWorkflow(text, name) {\n", "function checkWorkflow(text, name) {\n  // x\n"), R))
+      fail("control: a change inside an allowed region was caught");
+    if (cut(me, R) === cut(me.replace("const SHA_PIN =", "const SHA_PIN2 ="), R)) fail("control: a change outside the allowed regions was missed");
+    if (cut(me, R) === cut(me.replace("  fmt() {", "  fmt() {\n    // x"), R)) fail("control: a change in another mode was missed");
+    if (activeAt("B", () => true, () => true).length) fail("control: an entry whose spec is already on main still counts");
+    if (activeAt("B", () => false, () => false).length) fail("control: an entry whose spec isn't on this branch counts");
     let base;
     try { base = mergeBase(); } catch { return fail("can't find the merge-base with origin/main"); }
+    const active = activeAt(base, has, (f) => existsSync(join(ROOT, f)));
     // Scoped to hosting changes: later specs may change an eval on purpose (portfolio-site #99 retires E227's "empty").
     const hosting = git("diff", "--name-only", base, "--", ...HOSTING).split("\n").filter(Boolean);
     const untracked = git("ls-files", "--others", "--exclude-standard", "--", ...HOSTING).split("\n").filter(Boolean);
@@ -712,10 +763,23 @@ const parts = {
     const baseToml = git("show", `${base}:evals/evals.toml`);
     const headToml = readFileSync(join(ROOT, "evals", "evals.toml"), "utf8");
     if (blocksOf(baseToml).length < 100) fail(`control: only ${blocksOf(baseToml).length} evals read from main`);
-    for (const b of missing(baseToml, headToml)) fail(`existing eval changed or removed: ${b.match(/id = "(E\d+)"/)?.[1]}`);
+    const ids = (t) => blocksOf(t).map((b) => b.match(/id = "(E\d+)"/)?.[1]);
+    for (const b of missing(baseToml, headToml)) {
+      const id = b.match(/id = "(E\d+)"/)?.[1];
+      const d = active.find((x) => x.evals.includes(id));
+      if (d && ids(headToml).includes(id)) console.log(`note: ${id} changed on purpose by ${d.spec}`);
+      else fail(`existing eval changed or removed: ${id}`);
+    }
     const changed = git("diff", "--name-only", "--diff-filter=MDR", base, "--", "evals/", "evals/lib/")
       .split("\n").filter((f) => f && f !== "evals/evals.toml");
-    for (const f of changed) fail(`existing eval file changed: ${f}`);
+    for (const f of changed) {
+      const d = active.find((x) => x.files.includes(f) || x.regions[f]);
+      const exists = existsSync(join(ROOT, f));
+      if (d && exists && d.files.includes(f)) console.log(`note: ${f} changed on purpose by ${d.spec}`);
+      else if (d && exists && cut(git("show", `${base}:${f}`), d.regions[f]).trimEnd() === cut(readFileSync(join(ROOT, f), "utf8"), d.regions[f]).trimEnd())
+        console.log(`note: ${f} changed on purpose by ${d.spec}, only inside ${d.regions[f].map((r) => r.trim()).join(", ")}`);
+      else fail(`existing eval file changed: ${f}`);
+    }
   },
 
   // ---------- live (evals/live.toml) ----------

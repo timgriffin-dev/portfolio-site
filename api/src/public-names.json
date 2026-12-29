@@ -161,7 +161,7 @@
   "E222": "The infrastructure code passes its linter",
   "E223": "Hosting uses the free plan and short-lived sign-ins",
   "E237": "Each Azure service the site needs is registered",
-  "E224": "The deploy job stores no secrets and pins its actions",
+  "E224": "The deploy keeps its sign-in IDs secret and pins its actions",
   "E225": "The deploy uploads exactly what the build makes",
   "E226": "Missing pages get the 404 page, and assets cache forever",
   "E227": "The server folder is set up for Azure functions",
@@ -209,5 +209,7 @@
   "E258": "The publish scan stops a file that fails its person check",
   "E259": "No file spells out a private repo's address",
   "E261": "A failed publish check never shows a private path",
-  "E262": "No file holds a local tooling path or a preview address"
+  "E262": "No file holds a local tooling path or a preview address",
+  "E263": "The hosting notes say the sign-in IDs are kept secret",
+  "E264": "No file in the site holds a cloud account ID"
 }

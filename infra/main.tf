@@ -1,5 +1,5 @@
 # The live site: a Free static web app, and an identity GitHub Actions signs in
-# as through OIDC (no stored secrets) that can do nothing but fetch this app's
+# as through OIDC (no stored credentials) that can do nothing but fetch this app's
 # deployment token.
 
 resource "azurerm_resource_group" "site" {
