@@ -1,7 +1,7 @@
 # 028: Azure trusts the new repo's immutable-ID OIDC subject
 
 **Status:** draft
-**Progress:** 0 of 3 phases done
+**Progress:** 1 of 3 phases done (phase 2 waits on Tim's targeted apply)
 **Risk** (proposed by the spec step; Tim sets them on approval):
 - How bad if it's wrong? **medium** (proposed): the change is to who Azure lets deploy the site. A wrong subject keeps every deploy broken (as today; the live site keeps serving its last deploy), and a careless apply of the whole root would destroy the custom domains (see Decisions). A subject that trusts too much is the real harm, and the exact-string check makes that unlikely.
 - How likely are the evals to miss a mistake? **low** (proposed): E265 pins both subjects to the exact strings, E266 checks the pin against GitHub's own API, E267 reads the result back from Azure, and G2 is a real sign-in on PR #6's preview deploy.
