@@ -209,5 +209,7 @@
   "E258": "The publish scan stops a file that fails its person check",
   "E259": "No file spells out a private repo's address",
   "E261": "A failed publish check never shows a private path",
-  "E262": "No file holds a local tooling path or a preview address"
+  "E262": "No file holds a local tooling path or a preview address",
+  "E265": "Deploys trust this repo by its ID, not just its name",
+  "E266": "GitHub signs deploys with this repo's ID"
 }

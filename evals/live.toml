@@ -39,3 +39,11 @@ id = "E235"
 checks = "Lighthouse (mobile) on the live custom domain: performance, accessibility, best practices and SEO each >= 95 on the homepage and a note page"
 run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs live-lighthouse"
 timeout = 900
+
+# specs/028-oidc-immutable-subject.md (E267): needs az signed in with access to the portfolio
+# subscription, and passes only after Tim's targeted apply (G1). Prints subject forms, never an ID.
+[[eval]]
+id = "E267"
+checks = "In Azure, the deploy identity's federated credentials are exactly github-production and github-preview, each trusting the immutable-ID subject for its environment, with GitHub's issuer and audience (controls: a good list passes, name-form subjects and a third credential fail)"
+run = "node evals/azure-oidc.mjs azure"
+timeout = 120
