@@ -27,7 +27,7 @@ const SLUG = "timgriffin-dev/portfolio-site";
 const DOMAIN = "timgriffin.dev";
 // Jobs that declare a GitHub environment get a token whose subject names it, so trust is per environment;
 // GitHub never issues one to fork PRs, and the production environment only accepts main.
-const SUBJECTS = [`repo:${SLUG}:environment:production`, `repo:${SLUG}:environment:preview`];
+const SUBJECTS = ["repo:timgriffin-dev@67236942/portfolio-site@1504335931:environment:production", "repo:timgriffin-dev@67236942/portfolio-site@1504335931:environment:preview"]; // spec 028: GitHub's immutable-ID form
 const ROOTS = ["infra/bootstrap", "infra"]; // the two Terraform roots
 mkdirSync(CACHE, { recursive: true });
 
@@ -507,6 +507,7 @@ const parts = {
       ["Free → Standard", gm.replace('sku_tier            = "Free"', 'sku_tier            = "Standard"'), gb],
       ["subscription scope", gm.replace("scope              = azurerm_static_web_app.site.id", "scope              = data.azurerm_subscription.this.id"), gb],
       ["branch subject", gm.replace(":environment:preview\"", ":pull_request\""), gb],
+      ["name-form subject", gm.replace("repo:timgriffin-dev@67236942/portfolio-site@1504335931:environment:preview", `repo:${SLUG}:environment:preview`), gb],
       ["Contributor role", gm.replace("role_definition_id = azurerm_role_definition.swa_deployer.role_definition_resource_id", 'role_definition_name = "Contributor"'), gb],
       ["api_key output", gm + '\noutput "k" {\n  value = azurerm_static_web_app.site.api_key\n}\n', gb],
       ["shared keys on", gm, gb.replace("shared_access_key_enabled       = false", "shared_access_key_enabled       = true")],
@@ -700,8 +701,43 @@ const parts = {
     const ctlBase = '[[eval]]\nid = "E1"\nrun = "a"\n\n[[eval]]\nid = "E2"\nrun = "b"\n';
     if (missing(ctlBase, ctlBase + '\n[[eval]]\nid = "E3"\nrun = "c"\n').length) fail("control: an added eval counted as a change");
     if (missing(ctlBase, ctlBase.replace('run = "b"', 'run = "b2"')).length !== 1) fail("control: a changed run line was missed");
+    // Deliberate changes: a spec may change the evals and eval files it lists here on purpose. An entry
+    // counts only while its spec is on this branch and not yet in the merge-base, so once the spec merges
+    // it allows nothing. In a file with regions, only those top-level functions, modes or one-line
+    // consts may differ. (Spec 027 adds the same list on its own branch; whichever merges second
+    // keeps this code and adds its entry.)
+    const DELIBERATE = [{
+      spec: "specs/028-oidc-immutable-subject.md",
+      evals: ["E223"],
+      files: ["evals/fixtures/azure/infra-good/main.tf", "evals/live.toml"],
+      regions: { "evals/azure.mjs": ["const SUBJECTS = ", "  infra() {", "  untouched() {"] },
+    }];
+    const cut = (text, starts) => {
+      for (const s of starts) {
+        const i = text.indexOf(`\n${s}`);
+        const end = s.startsWith("function") ? "\n}\n" : s.startsWith("const ") ? "\n" : "\n  },\n";
+        const j = i < 0 ? -1 : text.indexOf(end, i + 1);
+        if (j >= 0) text = text.slice(0, i) + `\n<${s.trim()}>` + text.slice(j + end.length - 1);
+      }
+      return text;
+    };
+    const has = (ref) => run("git", ["-C", REPO, "cat-file", "-e", ref]).status === 0;
+    const activeAt = (base, onBase, onHead) => DELIBERATE.filter((d) => onHead(d.spec) && !onBase(`${base}:${d.spec}`));
+    const me = readFileSync(join(ROOT, "evals", "azure.mjs"), "utf8");
+    const R = DELIBERATE[0].regions["evals/azure.mjs"];
+    if (cut(me, R) !== cut(me.replace("  infra() {\n", "  infra() {\n    // x\n"), R))
+      fail("control: a change inside an allowed mode was caught");
+    if (cut(me, R) !== cut(me.replace(/^const SUBJECTS = .*$/m, 'const SUBJECTS = ["x"];'), R))
+      fail("control: a change to the allowed const was caught");
+    if (cut(me, R) === cut(me.replace("const ROOTS =", "const ROOTS2 ="), R)) fail("control: a change to the next const was missed");
+    if (cut(me, R) === cut(me.replace("function checkInfra(main, boot) {\n", "function checkInfra(main, boot) {\n  // x\n"), R))
+      fail("control: a change in checkInfra was missed");
+    if (cut(me, R) === cut(me.replace("  fmt() {", "  fmt() {\n    // x"), R)) fail("control: a change in another mode was missed");
+    if (activeAt("B", () => true, () => true).length) fail("control: an entry whose spec is already on main still counts");
+    if (activeAt("B", () => false, () => false).length) fail("control: an entry whose spec isn't on this branch counts");
     let base;
     try { base = mergeBase(); } catch { return fail("can't find the merge-base with origin/main"); }
+    const active = activeAt(base, has, (f) => existsSync(join(ROOT, f)));
     // Scoped to hosting changes: later specs may change an eval on purpose (portfolio-site #99 retires E227's "empty").
     const hosting = git("diff", "--name-only", base, "--", ...HOSTING).split("\n").filter(Boolean);
     const untracked = git("ls-files", "--others", "--exclude-standard", "--", ...HOSTING).split("\n").filter(Boolean);
@@ -712,10 +748,23 @@ const parts = {
     const baseToml = git("show", `${base}:evals/evals.toml`);
     const headToml = readFileSync(join(ROOT, "evals", "evals.toml"), "utf8");
     if (blocksOf(baseToml).length < 100) fail(`control: only ${blocksOf(baseToml).length} evals read from main`);
-    for (const b of missing(baseToml, headToml)) fail(`existing eval changed or removed: ${b.match(/id = "(E\d+)"/)?.[1]}`);
+    const ids = (t) => blocksOf(t).map((b) => b.match(/id = "(E\d+)"/)?.[1]);
+    for (const b of missing(baseToml, headToml)) {
+      const id = b.match(/id = "(E\d+)"/)?.[1];
+      const d = active.find((x) => x.evals.includes(id));
+      if (d && ids(headToml).includes(id)) console.log(`note: ${id} changed on purpose by ${d.spec}`);
+      else fail(`existing eval changed or removed: ${id}`);
+    }
     const changed = git("diff", "--name-only", "--diff-filter=MDR", base, "--", "evals/", "evals/lib/")
       .split("\n").filter((f) => f && f !== "evals/evals.toml");
-    for (const f of changed) fail(`existing eval file changed: ${f}`);
+    for (const f of changed) {
+      const d = active.find((x) => x.files.includes(f) || x.regions[f]);
+      const exists = existsSync(join(ROOT, f));
+      if (d && exists && d.files.includes(f)) console.log(`note: ${f} changed on purpose by ${d.spec}`);
+      else if (d && exists && cut(git("show", `${base}:${f}`), d.regions[f]).trimEnd() === cut(readFileSync(join(ROOT, f), "utf8"), d.regions[f]).trimEnd())
+        console.log(`note: ${f} changed on purpose by ${d.spec}, only inside ${d.regions[f].map((r) => r.trim()).join(", ")}`);
+      else fail(`existing eval file changed: ${f}`);
+    }
   },
 
   // ---------- live (evals/live.toml) ----------

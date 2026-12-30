@@ -1184,7 +1184,7 @@ timeout = 900
 
 [[eval]]
 id = "E223"
-checks = "Infra pins: one Free SWA; azurerm backend with Entra auth; OIDC identity trusted for the production and preview environments only; custom role (read + listSecrets) on the SWA alone; apex by TXT and www by CNAME; private, key-less, versioned, prevent_destroy state storage; no keys or api_key anywhere (controls: a good fixture passes, 9 planted mistakes caught)"
+checks = "Infra pins: one Free SWA; azurerm backend with Entra auth; OIDC identity trusted for the production and preview environments only, by GitHub's immutable-ID subject (spec 028); custom role (read + listSecrets) on the SWA alone; apex by TXT and www by CNAME; private, key-less, versioned, prevent_destroy state storage; no keys or api_key anywhere (controls: a good fixture passes, 10 planted mistakes caught)"
 public = "Hosting uses the free plan and short-lived sign-ins"
 run = "npm ci --no-audit --no-fund --silent && node evals/azure.mjs infra"
 timeout = 300
@@ -1567,4 +1567,21 @@ id = "E262"
 checks = "No tracked file holds a home-folder path to the tooling's checkout or a branch preview hostname; hits print as path:line (controls: five home paths and two hostnames built from parts are caught, five harmless paths and three harmless hosts are not; two places planted in a throwaway repo are found and an untracked file is not read; this repo's folders were read)"
 public = "No file holds a local tooling path or a preview address"
 run = "node evals/wording.mjs stale"
+timeout = 60
+
+# specs/028-oidc-immutable-subject.md (E265-E266; E223 rewritten; E267 in live.toml; E236's guard lets
+# this spec change E223, the infra-good fixture and three regions of evals/azure.mjs until the spec is
+# on main): Azure trusts GitHub's immutable-ID OIDC subject for the new public repo.
+[[eval]]
+id = "E265"
+checks = "infra/main.tf's two federated credentials (production, preview) trust exactly GitHub's immutable-ID subject (owner and repo by name and ID) as literal strings, no name-form subject is left, the comment above them says why, and evals/azure.mjs's SUBJECTS are the same two strings (controls: a good sample passes, 10 planted mistakes caught)"
+public = "Deploys trust this repo by its ID, not just its name"
+run = "node evals/azure-oidc.mjs subjects"
+timeout = 60
+
+[[eval]]
+id = "E266"
+checks = "Guard: GitHub still mints the immutable subject for this repo (use_immutable_subject true, default claims) and its sub_claim_prefix, owner ID and repo ID match the pinned prefix (control: the prefix builder)"
+public = "GitHub signs deploys with this repo's ID"
+run = "node evals/azure-oidc.mjs github"
 timeout = 60

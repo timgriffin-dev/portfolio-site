@@ -40,7 +40,7 @@ resource "azurerm_federated_identity_credential" "production" {
   user_assigned_identity_id = azurerm_user_assigned_identity.deploy.id
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
-  subject                   = "repo:timgriffin-dev/portfolio-site:environment:production"
+  subject                   = "repo:timgriffin-dev@67236942/portfolio-site@1504335931:environment:production"
 }
 
 resource "azurerm_federated_identity_credential" "preview" {
@@ -48,7 +48,7 @@ resource "azurerm_federated_identity_credential" "preview" {
   user_assigned_identity_id = azurerm_user_assigned_identity.deploy.id
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
-  subject                   = "repo:timgriffin-dev/portfolio-site:environment:preview"
+  subject                   = "repo:timgriffin-dev@67236942/portfolio-site@1504335931:environment:preview"
 }
 
 resource "azurerm_role_definition" "swa_deployer" {
