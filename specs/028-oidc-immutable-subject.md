@@ -42,7 +42,9 @@ Tim chose on 2026-12-29 ("go with option 1") to fix the Azure side: trust the im
 | G1 (Tim, machine gate) | The targeted apply | On the laptop, at the build PR's head: `az login`; `export ARM_SUBSCRIPTION_ID="$(az account list --query "[?name=='portfolio'].id \| [0]" -o tsv)"`; `terraform -chdir=infra plan -target=azurerm_federated_identity_credential.production -target=azurerm_federated_identity_credential.preview -out=oidc.tfplan`; read it; `terraform -chdir=infra apply oidc.tfplan`; then send `done portfolio-site #7` | The plan reads `Plan: 0 to add, 2 to change, 0 to destroy.` and the only changes are the two `subject` lines; the apply succeeds; E267 passes | not counted: Tim's apply |
 | G2 (lead) | A real sign-in from the new repo | After G1: re-run PR #6's failed Azure Static Web Apps run (`gh run rerun <run> --failed -R timgriffin-dev/portfolio-site`) | `azure/login` succeeds (no AADSTS700213) and the preview deploy posts its URL; then PR #6's own G1 (the IDs masked in its log) | not counted: needs the live run |
 
-**Baseline run:** see the commit that adds this spec; recorded below after the run.
+**Baseline run:** harness runner on the laptop at 1dede4e on `spec/7-oidc-immutable-subject`, 2026-12-29: `--baseline --only E223 E265` gave "0 of 2 passed, every eval fails before the work", and `--baseline --file evals/live.toml --only E267` gave "0 of 1 passed", each failing as recorded above. Run normally at the same commit: E236, E266, E220 and E228 pass (4 of 4).
+
+Every counted offline eval was also shown passing against a throwaway prototype of scope 1 (the two subjects and the comment changed in `infra/main.tf`, then reverted): E265, E223, E236 (now guarding, since a hosting file changed), E220 fmt, E221 validate and E222 tflint all passed. A read-only targeted `terraform plan` of the same change (subscription `portfolio`, output filtered) showed `0 to add, 2 to change, 0 to destroy`, both subjects updated in place.
 
 ## Phases
 
