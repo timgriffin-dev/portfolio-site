@@ -1,5 +1,5 @@
 // Evals for spec 028: Azure trusts GitHub's immutable-ID OIDC subject for this repo.
-// Modes (evals/evals.toml): subjects (E265, offline), github (E266, guard; reads GitHub's API with gh).
+// Modes (evals/evals.toml): subjects (E265, offline), github (E266, guard; reads GitHub's public API: gh, else unauthenticated).
 // Live (evals/live.toml): azure (E267; az signed in to the portfolio subscription, after Tim's apply).
 // The new public repo (spec 026) mints tokens whose subject names the owner and repo by name *and* ID:
 // a repo deleted and recreated under the same name gets a new ID, so it can't inherit this trust.
@@ -107,12 +107,22 @@ const parts = {
     for (const p of check(real, mjsReal)) fail(p);
   },
 
-  github() {
+  async github() {
     // Guard: GitHub still mints the immutable subject for this repo, and the pinned IDs are this repo's.
-    const sub = run("gh", ["api", `repos/${SLUG}/actions/oidc/customization/sub`]);
-    const repo = run("gh", ["api", `repos/${SLUG}`]);
-    if (sub.status || repo.status) return fail(`gh api failed (not a finding about the repo): ${(sub.stderr || repo.stderr).trim()}`);
-    const s = JSON.parse(sub.stdout), r = JSON.parse(repo.stdout);
+    // Both endpoints are public. gh is tried first (signed in on a laptop); the checks runner strips every
+    // token from evals, so in CI it falls back to an unauthenticated read instead of passing a token in.
+    const get = async (path) => {
+      const g = run("gh", ["api", path]);
+      if (!g.status) return { body: g.stdout };
+      try {
+        const r = await fetch(`https://api.github.com/${path}`, { headers: { accept: "application/vnd.github+json", "user-agent": "portfolio-site-evals" } });
+        return r.ok ? { body: await r.text() } : { err: `HTTP ${r.status} from api.github.com/${path}` };
+      } catch (e) { return { err: `${e.message} (gh: ${g.stderr.trim().split("\n")[0]})` }; }
+    };
+    const sub = await get(`repos/${SLUG}/actions/oidc/customization/sub`);
+    const repo = await get(`repos/${SLUG}`);
+    if (sub.err || repo.err) return fail(`GitHub's API couldn't be read (not a finding about the repo): ${sub.err || repo.err}`);
+    const s = JSON.parse(sub.body), r = JSON.parse(repo.body);
     const built = (x) => `repo:${x.owner.login}@${x.owner.id}/${x.name}@${x.id}`;
     const ctl = { owner: { login: "a", id: 1 }, name: "b", id: 2 };
     if (built(ctl) !== "repo:a@1/b@2") fail("control: the prefix builder is wrong");
